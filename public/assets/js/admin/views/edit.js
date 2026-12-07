@@ -1,0 +1,409 @@
+// Add / edit a business: public fields, private owner fields, hours, photos.
+import { sb, must, manilaToday, addMonths, slugify, photoUrl, removePhotoFiles, listingState } from '../sb.js';
+import { html, mount, toast, confirmDialog, busy, statePill, peso } from '../ui.js';
+import { placeSearch } from '../../components/place-search.js';
+import { preparePhoto, ACCEPTED } from '../image.js';
+import { DAYS } from '../../lib/hours.js';
+import { config } from '../../config.js';
+import { openRenew } from './renew.js';
+
+const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+const opt = (v, label, sel) => html`<option value="${v}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${label}</option>`;
+const val = (form, name) => (form.elements[name]?.value ?? '').trim();
+const nul = (s) => (s === '' ? null : s);
+
+function hoursEditor(hours) {
+  const fromIn = (v) => (v === '24:00' ? '00:00' : v || '');
+  return html`<div class="hours-editor">
+    ${DAYS.map((d) => {
+      const r = Array.isArray(hours?.[d]) ? hours[d] : [];
+      const closed = hours ? r.length === 0 : d === 'sun';
+      return html`<fieldset class="hours-row" data-day="${d}">
+        <legend>${DAY_LABEL[d]}</legend>
+        <label class="check"><input type="checkbox" name="closed_${d}" ${closed ? 'checked' : ''}> Closed</label>
+        <label>From <input class="input input-time" type="time" name="o1_${d}" value="${fromIn(r[0]?.[0]) || (hours ? '' : '08:00')}"></label>
+        <label>To <input class="input input-time" type="time" name="c1_${d}" value="${fromIn(r[0]?.[1]) || (hours ? '' : '17:00')}"></label>
+        <details ${r[1] ? 'open' : ''}><summary class="small">2nd time</summary>
+          <label>From <input class="input input-time" type="time" name="o2_${d}" value="${fromIn(r[1]?.[0])}"></label>
+          <label>To <input class="input input-time" type="time" name="c2_${d}" value="${fromIn(r[1]?.[1])}"></label>
+        </details>
+      </fieldset>`;
+    })}
+    <p class="field-hint">Same open and close time 00:00–00:00 = open 24 hours. A closing time earlier than the opening time (e.g. 6 PM – 2 AM) means past midnight.</p>
+    <button type="button" class="btn btn-ghost btn-small" id="copy-mon">Copy Monday to all days</button>
+  </div>`;
+}
+
+function readHours(form) {
+  const out = {};
+  let any = false;
+  for (const d of DAYS) {
+    out[d] = [];
+    if (form.elements[`closed_${d}`].checked) continue;
+    for (const n of ['1', '2']) {
+      const o = form.elements[`o${n}_${d}`].value; let c = form.elements[`c${n}_${d}`].value;
+      if (!o || !c) continue;
+      if (c === '00:00') c = '24:00';
+      out[d].push([o, c]);
+      any = true;
+    }
+  }
+  const note = val(form, 'hours_note');
+  if (note) out.note = note;
+  return any || note ? out : null;
+}
+
+export default async function edit(el, { params }) {
+  const id = params.id;
+  const [cats, pkgs] = await Promise.all([
+    must(sb.from('categories').select('id,name,is_active').order('sort_order')),
+    must(sb.from('packages').select('id,name,price_php,duration_months,photo_limit,allows_featured,is_active').order('sort_order')),
+  ]);
+  let b = null; let priv = null;
+  if (id) {
+    b = await must(sb.from('businesses')
+      .select('*, location:locations!location_id(id,name,slug,area_slug, province:provinces!province_id(name), region:regions!region_id(name))')
+      .eq('id', id).maybeSingle());
+    if (!b) { mount(el, html`<p class="notice">Listing not found. <a href="#/listings">Back to listings</a></p>`); return; }
+    priv = await must(sb.from('business_private').select('*').eq('business_id', id).maybeSingle());
+  }
+  const today = manilaToday();
+  const defPkg = pkgs.find((p) => p.name.toLowerCase() === 'basic') || pkgs[0];
+  const v = b || {
+    status: 'draft', package_id: defPkg?.id, starts_at: today,
+    expires_at: addMonths(today, defPkg?.duration_months || 12), tags: [], is_featured: false,
+  };
+  const p = priv || { consent_to_publish: false };
+  let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug } : null;
+  let slugTouched = !!b;
+
+  document.title = `${b ? `Edit: ${b.name}` : 'Add a business'} | KapitBiz Admin`;
+  mount(el, html`
+    <div class="section-head">
+      <h1>${b ? b.name : 'Add a business'}</h1>
+      ${b ? html`<div class="head-actions">${statePill(listingState(b, today))}
+        <a class="btn btn-ghost btn-small" href="/b/${b.slug}" target="_blank" rel="noopener">View page</a>
+        <button class="btn btn-ghost btn-small" type="button" id="renew">Renew / payment</button></div>` : ''}
+    </div>
+    ${b?.is_sample ? html`<p class="notice">This is SAMPLE data.</p>` : ''}
+    <form id="biz" class="admin-form" novalidate>
+      <section class="panel"><h2>Business details (public)</h2>
+        <div class="form-grid">
+          <div class="field span-2"><label class="field-label" for="name">Business name *</label>
+            <input id="name" name="name" class="input" required minlength="2" maxlength="120" value="${v.name || ''}"></div>
+          <div class="field"><label class="field-label" for="category_id">Category *</label>
+            <select id="category_id" name="category_id" class="input" required>${opt('', 'Choose…', v.category_id)}
+              ${cats.map((c) => opt(c.id, c.is_active ? c.name : `${c.name} (inactive)`, v.category_id))}</select></div>
+          <div class="field" id="loc-field"></div>
+          <div class="field span-2"><label class="field-label" for="address">Address (barangay, street, landmark)</label>
+            <input id="address" name="address" class="input" maxlength="300" value="${v.address || ''}"></div>
+          <div class="field span-2"><label class="field-label" for="slug">Web address</label>
+            <div class="slug-row"><span class="muted">/b/</span><input id="slug" name="slug" class="input" maxlength="90" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${v.slug || ''}"></div>
+            <span class="field-hint">Lowercase letters, numbers and dashes. Filled in automatically from the name and town.</span></div>
+          <div class="field span-2"><label class="field-label" for="short_description">Short description (shown on cards, max 200)</label>
+            <input id="short_description" name="short_description" class="input" maxlength="200" value="${v.short_description || ''}"></div>
+          <div class="field span-2"><label class="field-label" for="description">Long description</label>
+            <textarea id="description" name="description" class="input" maxlength="5000" rows="6">${v.description || ''}</textarea></div>
+          <div class="field span-2"><label class="field-label" for="tags">Services / tags (comma separated)</label>
+            <input id="tags" name="tags" class="input" value="${(v.tags || []).join(', ')}" placeholder="e.g. lechon, catering, delivery">
+            <span class="field-hint">Customers can find the business by these words.</span></div>
+        </div>
+      </section>
+
+      <section class="panel"><h2>Contact buttons (public)</h2>
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="phone">Phone (tap to call)</label>
+            <input id="phone" name="phone" class="input" type="tel" maxlength="40" value="${v.phone || ''}" placeholder="0917 123 4567"></div>
+          <div class="field"><label class="field-label" for="messenger">Messenger (page username or m.me link)</label>
+            <input id="messenger" name="messenger" class="input" maxlength="200" value="${v.messenger || ''}" placeholder="lolanenas or https://m.me/lolanenas"></div>
+          <div class="field"><label class="field-label" for="whatsapp">WhatsApp number</label>
+            <input id="whatsapp" name="whatsapp" class="input" type="tel" maxlength="40" value="${v.whatsapp || ''}"></div>
+          <div class="field"><label class="field-label" for="email">Public email</label>
+            <input id="email" name="email" class="input" type="email" maxlength="200" value="${v.email || ''}"></div>
+          <div class="field"><label class="field-label" for="facebook_url">Facebook page link</label>
+            <input id="facebook_url" name="facebook_url" class="input" type="url" maxlength="300" value="${v.facebook_url || ''}" placeholder="https://www.facebook.com/..."></div>
+          <div class="field"><label class="field-label" for="website_url">Website</label>
+            <input id="website_url" name="website_url" class="input" type="url" maxlength="300" value="${v.website_url || ''}" placeholder="https://..."></div>
+          <div class="field"><label class="field-label" for="latitude">Latitude (optional, for the map)</label>
+            <input id="latitude" name="latitude" class="input" inputmode="decimal" value="${v.latitude ?? ''}" placeholder="10.3157"></div>
+          <div class="field"><label class="field-label" for="longitude">Longitude (optional)</label>
+            <input id="longitude" name="longitude" class="input" inputmode="decimal" value="${v.longitude ?? ''}" placeholder="123.8854"></div>
+        </div>
+        <p class="field-hint">Tip: in Google Maps, long-press the place and copy the two numbers shown.</p>
+      </section>
+
+      <section class="panel"><h2>Opening hours (public)</h2>
+        ${hoursEditor(v.hours)}
+        <div class="field"><label class="field-label" for="hours_note">Hours note (optional)</label>
+          <input id="hours_note" name="hours_note" class="input" maxlength="150" value="${v.hours?.note || ''}" placeholder="e.g. Closed on holidays"></div>
+      </section>
+
+      <section class="panel"><h2>Listing and package</h2>
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="package_id">Package</label>
+            <select id="package_id" name="package_id" class="input">${pkgs.map((k) => opt(k.id, `${k.name} — ${peso(k.price_php)} (${k.photo_limit} photos)`, v.package_id))}</select></div>
+          <div class="field"><label class="field-label" for="status">Status</label>
+            <select id="status" name="status" class="input">
+              ${opt('draft', 'Draft (not shown)', v.status)}${opt('active', 'Active (shown while not expired)', v.status)}${opt('hidden', 'Hidden (not shown)', v.status)}</select></div>
+          <div class="field"><label class="field-label" for="starts_at">Start date</label>
+            <input id="starts_at" name="starts_at" class="input" type="date" value="${v.starts_at || ''}"></div>
+          <div class="field"><label class="field-label" for="expires_at">Expiry date</label>
+            <input id="expires_at" name="expires_at" class="input" type="date" value="${v.expires_at || ''}">
+            <span class="field-hint">Shown until the end of this day (Philippine time). Leave empty for no expiry.</span></div>
+          <div class="field"><label class="check"><input type="checkbox" name="is_featured" id="is_featured" ${v.is_featured ? 'checked' : ''}> Featured</label>
+            <span class="field-hint" id="feat-hint"></span></div>
+          <div class="field"><label class="field-label" for="featured_scope">Featured in</label>
+            <select id="featured_scope" name="featured_scope" class="input">
+              ${opt('city', 'Its city / municipality', v.featured_scope || 'city')}${opt('province', 'Its whole province', v.featured_scope)}
+              ${opt('nationwide', 'Nationwide (+ homepage)', v.featured_scope)}</select></div>
+        </div>
+      </section>
+
+      <section class="panel panel-private"><h2>Private (never shown on the site)</h2>
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="owner_name">Owner name</label>
+            <input id="owner_name" name="owner_name" class="input" maxlength="120" value="${p.owner_name || ''}"></div>
+          <div class="field"><label class="field-label" for="owner_phone">Owner phone</label>
+            <input id="owner_phone" name="owner_phone" class="input" type="tel" maxlength="40" value="${p.owner_phone || ''}"></div>
+          <div class="field"><label class="field-label" for="owner_messenger">Owner Messenger</label>
+            <input id="owner_messenger" name="owner_messenger" class="input" maxlength="200" value="${p.owner_messenger || ''}"></div>
+          <div class="field"><label class="field-label" for="owner_email">Owner email</label>
+            <input id="owner_email" name="owner_email" class="input" type="email" maxlength="200" value="${p.owner_email || ''}"></div>
+          <div class="field span-2"><label class="field-label" for="notes">Notes</label>
+            <textarea id="notes" name="notes" class="input" rows="3" maxlength="5000">${p.notes || ''}</textarea></div>
+          <div class="field span-2 consent">
+            <label class="check"><input type="checkbox" name="consent_to_publish" id="consent" ${p.consent_to_publish ? 'checked' : ''}>
+              <strong>The owner agreed that these business details may be published.</strong></label>
+            <span class="field-hint">Required before a listing can be Active (Data Privacy Act). Keep the owner's message as proof.</span>
+            <label class="field-label" for="consent_date">Date of consent</label>
+            <input id="consent_date" name="consent_date" class="input" type="date" value="${p.consent_date || ''}">
+          </div>
+        </div>
+      </section>
+
+      <div class="form-actions sticky-actions">
+        <button class="btn btn-primary" type="submit">${b ? 'Save changes' : 'Create listing'}</button>
+        <a class="btn btn-ghost" href="#/listings">Cancel</a>
+        ${b ? html`<button class="btn btn-danger" type="button" id="delete">Delete…</button>` : ''}
+      </div>
+    </form>
+    ${b ? html`<section class="panel" id="photos"></section>` : html`<p class="muted">You can add photos after creating the listing.</p>`}`);
+
+  const form = el.querySelector('#biz');
+  const $ = (s) => el.querySelector(s);
+
+  placeSearch($('#loc-field'), {
+    label: 'City / municipality *', placeholder: 'Type any town in the Philippines…', kinds: ['city'], required: true,
+    initial: place, fetcher: (q) => must(sb.rpc('search_places', { p_q: q, p_limit: 25 })),
+    onSelect: (pl) => { place = pl ? { id: pl.id, name: pl.name, slug: pl.slug } : null; autoSlug(); },
+  });
+
+  function autoSlug() {
+    if (slugTouched) return;
+    $('#slug').value = slugify([val(form, 'name'), place?.slug].filter(Boolean).join(' '));
+  }
+  $('#name').addEventListener('input', autoSlug);
+  $('#slug').addEventListener('input', () => { slugTouched = true; });
+
+  const featureHint = () => {
+    const pkg = pkgs.find((k) => String(k.id) === val(form, 'package_id'));
+    $('#featured_scope').disabled = !$('#is_featured').checked;
+    $('#feat-hint').textContent = $('#is_featured').checked && pkg && !pkg.allows_featured
+      ? `Note: the ${pkg.name} package does not normally include featured placement.` : '';
+  };
+  $('#is_featured').addEventListener('change', featureHint);
+  $('#package_id').addEventListener('change', () => {
+    featureHint();
+    if (!b) {
+      const pkg = pkgs.find((k) => String(k.id) === val(form, 'package_id'));
+      if (pkg) $('#expires_at').value = addMonths(val(form, 'starts_at') || today, pkg.duration_months);
+    }
+  });
+  $('#consent').addEventListener('change', (e) => { if (e.target.checked && !$('#consent_date').value) $('#consent_date').value = today; });
+  $('#copy-mon').addEventListener('click', () => {
+    for (const d of DAYS.slice(1)) {
+      form.elements[`closed_${d}`].checked = form.elements.closed_mon.checked;
+      for (const k of ['o1', 'c1', 'o2', 'c2']) form.elements[`${k}_${d}`].value = form.elements[`${k}_mon`].value;
+    }
+    toast('Copied Monday to all days. Adjust Saturday/Sunday if needed.');
+  });
+  featureHint();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errors = [];
+    const name = val(form, 'name');
+    if (name.length < 2) errors.push('Business name is required.');
+    if (!val(form, 'category_id')) errors.push('Choose a category.');
+    if (!place?.id) errors.push('Choose the city / municipality from the list.');
+    const slug = slugify(val(form, 'slug') || `${name} ${place?.slug || ''}`);
+    if (!slug) errors.push('Web address is required.');
+    for (const f of ['facebook_url', 'website_url']) {
+      const u = val(form, f);
+      if (u && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(u)) errors.push(`${f === 'facebook_url' ? 'Facebook' : 'Website'} link must start with https://`);
+    }
+    const email = val(form, 'email');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('Public email looks wrong.');
+    const lat = val(form, 'latitude'); const lng = val(form, 'longitude');
+    if ((lat && (Number.isNaN(Number(lat)) || Math.abs(Number(lat)) > 90)) || (lng && (Number.isNaN(Number(lng)) || Math.abs(Number(lng)) > 180))) errors.push('Latitude/longitude must be numbers.');
+    const status = val(form, 'status');
+    if (status === 'active' && !$('#consent').checked) errors.push('Tick "The owner agreed…" before making the listing Active.');
+    const starts = nul(val(form, 'starts_at')); const expires = nul(val(form, 'expires_at'));
+    if (starts && expires && expires < starts) errors.push('Expiry date must be after the start date.');
+    if (errors.length) { toast(errors.join(' '), 'error'); return; }
+
+    const tags = val(form, 'tags').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 25);
+    const record = {
+      name, slug, category_id: Number(val(form, 'category_id')), location_id: place.id,
+      address: nul(val(form, 'address')), short_description: nul(val(form, 'short_description')),
+      description: nul(val(form, 'description')), tags,
+      phone: nul(val(form, 'phone')), messenger: nul(val(form, 'messenger')), whatsapp: nul(val(form, 'whatsapp')),
+      email: nul(email), facebook_url: nul(val(form, 'facebook_url')), website_url: nul(val(form, 'website_url')),
+      latitude: lat ? Number(lat) : null, longitude: lng ? Number(lng) : null,
+      hours: readHours(form), package_id: Number(val(form, 'package_id')) || null,
+      is_featured: $('#is_featured').checked, featured_scope: $('#is_featured').checked ? val(form, 'featured_scope') : null,
+      status, starts_at: starts, expires_at: expires,
+    };
+    const privRecord = {
+      owner_name: nul(val(form, 'owner_name')), owner_phone: nul(val(form, 'owner_phone')),
+      owner_messenger: nul(val(form, 'owner_messenger')), owner_email: nul(val(form, 'owner_email')),
+      notes: nul(val(form, 'notes')), consent_to_publish: $('#consent').checked, consent_date: nul(val(form, 'consent_date')),
+    };
+    const btn = form.querySelector('button[type=submit]');
+    busy(btn, true);
+    try {
+      let saved;
+      if (b) saved = await must(sb.from('businesses').update(record).eq('id', b.id).select('id').single());
+      else saved = await must(sb.from('businesses').insert(record).select('id').single());
+      await must(sb.from('business_private').upsert({ business_id: saved.id, ...privRecord }));
+      toast(b ? 'Saved.' : 'Listing created. Now add photos below.');
+      if (!b) { location.hash = `#/listings/${saved.id}`; return; }
+      edit(el, { params });
+    } catch (err) {
+      busy(btn, false);
+      toast(err.message, 'error');
+    }
+  });
+
+  if (!b) return;
+
+  $('#renew').addEventListener('click', async () => { if (await openRenew(b)) edit(el, { params }); });
+
+  $('#delete').addEventListener('click', async () => {
+    const choice = await confirmDialog({
+      title: `Delete "${b.name}"?`,
+      body: html`<p>Hiding is usually better: the listing disappears from the site but you keep its details and payment history, and you can show it again later.</p>
+        <p>Deleting removes the listing, its photos and private details for good. Payments stay in the log.</p>`,
+      extraLabel: 'Hide instead', confirmLabel: 'Delete permanently', danger: true, requireText: 'DELETE',
+    });
+    try {
+      if (choice === 'extra') {
+        await must(sb.from('businesses').update({ status: 'hidden' }).eq('id', b.id));
+        toast('Listing hidden.');
+        edit(el, { params });
+      } else if (choice === 'confirm') {
+        const photos = await must(sb.from('business_photos').select('storage_path,thumb_path').eq('business_id', b.id));
+        await removePhotoFiles(photos.flatMap((ph) => [ph.storage_path, ph.thumb_path]));
+        await must(sb.from('businesses').delete().eq('id', b.id));
+        toast('Listing deleted.');
+        location.hash = '#/listings';
+      }
+    } catch (err) { toast(err.message, 'error'); }
+  });
+
+  await photosManager($('#photos'), b, pkgs);
+}
+
+async function photosManager(box, b, pkgs) {
+  const fresh = await must(sb.from('businesses').select('package_id').eq('id', b.id).single());
+  const pkg = pkgs.find((k) => k.id === fresh.package_id);
+  const limit = pkg ? pkg.photo_limit : 1;
+  const photos = await must(sb.from('business_photos').select('*').eq('business_id', b.id).order('sort_order').order('created_at'));
+  const left = Math.max(0, limit - photos.length);
+
+  mount(box, html`
+    <h2>Photos <span class="muted small">(${photos.length} of ${limit} allowed by the ${pkg?.name || 'current'} package)</span></h2>
+    <p class="field-hint">Photos are resized in your browser to about 1200 px and saved as WebP, so they load fast. The first photo is the cover.</p>
+    ${photos.length ? html`<ul class="photo-list">${photos.map((ph, i) => html`<li class="photo-item">
+      <img src="${photoUrl(ph.thumb_path || ph.storage_path)}" alt="" width="160" height="107" loading="lazy">
+      <div class="photo-meta">
+        <label class="field-label small" for="alt-${ph.id}">Description (for blind users and Google)</label>
+        <input class="input" id="alt-${ph.id}" data-alt="${ph.id}" maxlength="200" value="${ph.alt_text || ''}" placeholder="e.g. Front of the store">
+        <div class="photo-buttons">
+          <button type="button" class="btn btn-ghost btn-small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} up">↑</button>
+          <button type="button" class="btn btn-ghost btn-small" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} down">↓</button>
+          <button type="button" class="btn btn-danger btn-small" data-del="${ph.id}">Delete</button>
+        </div>
+      </div></li>`)}</ul>` : html`<p class="muted">No photos yet.</p>`}
+    ${left > 0 ? html`<div class="field">
+        <label class="field-label" for="photo-input">Add photos (up to ${left} more)</label>
+        <input id="photo-input" type="file" accept="${ACCEPTED.join(',')}" multiple class="input">
+        <div id="upload-status" class="small muted" aria-live="polite"></div>
+      </div>` : html`<p class="notice">Photo limit reached. Delete a photo or change to a bigger package to add more.</p>`}`);
+
+  const reload = () => photosManager(box, b, pkgs);
+
+  box.querySelectorAll('[data-alt]').forEach((input) => input.addEventListener('change', async () => {
+    try { await must(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); toast('Photo description saved.'); }
+    catch (err) { toast(err.message, 'error'); }
+  }));
+
+  box.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', async () => {
+    const i = Number(btn.dataset.move); const j = i + Number(btn.dataset.dir);
+    const order = photos.map((ph) => ph.id);
+    [order[i], order[j]] = [order[j], order[i]];
+    try {
+      await Promise.all(order.map((pid, idx) => must(sb.from('business_photos').update({ sort_order: idx }).eq('id', pid))));
+      reload();
+    } catch (err) { toast(err.message, 'error'); }
+  }));
+
+  box.querySelectorAll('[data-del]').forEach((btn) => btn.addEventListener('click', async () => {
+    const ph = photos.find((x) => x.id === btn.dataset.del);
+    if (await confirmDialog({ title: 'Delete this photo?', body: 'It will be removed from the listing and from storage.', confirmLabel: 'Delete', danger: true }) !== 'confirm') return;
+    try {
+      await removePhotoFiles([ph.storage_path, ph.thumb_path]);
+      await must(sb.from('business_photos').delete().eq('id', ph.id));
+      toast('Photo deleted.');
+      reload();
+    } catch (err) { toast(err.message, 'error'); }
+  }));
+
+  const input = box.querySelector('#photo-input');
+  if (!input) return;
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    const status = box.querySelector('#upload-status');
+    if (files.length > left) toast(`Only ${left} more photo(s) allowed by this package; the extra files were skipped.`, 'error');
+    input.disabled = true;
+    let order = photos.length ? Math.max(...photos.map((ph) => ph.sort_order)) + 1 : 0;
+    let done = 0;
+    for (const file of files.slice(0, left)) {
+      status.textContent = `Resizing and uploading ${file.name}… (${done + 1} of ${Math.min(files.length, left)})`;
+      const uploaded = [];
+      try {
+        const prepared = await preparePhoto(file);
+        const key = crypto.randomUUID();
+        const bigPath = `${b.id}/${key}.${prepared.ext}`;
+        const thumbPath = `${b.id}/${key}-thumb.${prepared.ext}`;
+        const bucket = sb.storage.from(config.supabase.photoBucket);
+        for (const [path, part] of [[bigPath, prepared.large], [thumbPath, prepared.thumb]]) {
+          const { error } = await bucket.upload(path, part.blob, { contentType: part.blob.type, cacheControl: '31536000', upsert: false });
+          if (error) throw new Error(error.message);
+          uploaded.push(path);
+        }
+        await must(sb.from('business_photos').insert({
+          business_id: b.id, storage_path: bigPath, thumb_path: thumbPath,
+          width: prepared.large.width, height: prepared.large.height, sort_order: order,
+        }));
+        order += 1; done += 1;
+      } catch (err) {
+        await removePhotoFiles(uploaded).catch(() => {});
+        toast(err.message, 'error');
+      }
+    }
+    if (done) toast(`${done} photo(s) added.`);
+    reload();
+  });
+}
+

@@ -1,0 +1,35 @@
+# ---- Secrets: NEVER commit these ----
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+config.local.js
+.dev.vars
+.dev.vars.*
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.key
+service-role*
+secrets*
+
+# ---- Dependencies & build output ----
+node_modules/
+.wrangler/
+.netlify/
+dist/
+.cache/
+
+# ---- Downloaded raw PSGC files (the cleaned data/psgc/locations.csv IS committed) ----
+data/psgc/raw/
+*.xlsx
+
+# ---- Editors / OS ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+*.log
+npm-debug.log*

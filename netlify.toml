@@ -1,0 +1,15 @@
+# Only used if you deploy to Netlify instead of Cloudflare Pages.
+# Note: the Cloudflare Functions in /functions (sitemap.xml, robots.txt, link previews
+# for business pages) do not run on Netlify. The site itself works the same.
+[build]
+  publish = "public"
+
+[[redirects]]
+  from = "/admin/*"
+  to = "/admin/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -1,0 +1,22 @@
+{
+  "name": "kapitbiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KapitBiz — a paid business directory for the Philippines (static site + Supabase).",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "demo": "node scripts/dev-server.mjs --demo",
+    "test": "node --test tests/*.test.mjs",
+    "test:live": "node tests/rls-live.mjs",
+    "import:psgc": "node scripts/psgc/import-psgc.mjs",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

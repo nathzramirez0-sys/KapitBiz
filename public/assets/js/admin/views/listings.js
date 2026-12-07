@@ -1,0 +1,130 @@
+import { sb, must, mustCount, listingState, manilaToday, addDays } from '../sb.js';
+import { html, mount, statePill, fmtDate, errorBox } from '../ui.js';
+import { placeSearch } from '../../components/place-search.js';
+import { openRenew } from './renew.js';
+
+const PAGE = 50;
+const opt = (v, label, sel) => html`<option value="${v}" ${String(sel) === String(v) ? 'selected' : ''}>${label}</option>`;
+
+export default async function listings(el, { query }) {
+  const f = {
+    q: query.get('q') || '', state: query.get('state') || '', pkg: query.get('pkg') || '', cat: query.get('cat') || '',
+    region: query.get('region') || '', province: query.get('province') || '', city: null,
+    expiry: query.get('expiry') || '', sort: query.get('sort') || 'expiry', page: 0,
+  };
+  const [cats, pkgs, regions, provinces] = await Promise.all([
+    must(sb.from('categories').select('id,name').order('sort_order')),
+    must(sb.from('packages').select('id,name').order('sort_order')),
+    must(sb.from('regions').select('id,name').order('sort_order')),
+    must(sb.from('provinces').select('id,name,region_id').order('name')),
+  ]);
+
+  mount(el, html`
+    <div class="section-head"><h1>Listings</h1><a class="btn btn-primary btn-small" href="#/listings/new">+ Add a business</a></div>
+    <form class="admin-filters" id="lf">
+      <div class="field"><label class="field-label" for="lf-q">Search name</label><input id="lf-q" class="input" type="search" value="${f.q}"></div>
+      <div class="field"><label class="field-label" for="lf-state">Status</label><select id="lf-state" class="input">
+        ${opt('', 'All', f.state)}${opt('live', 'Live (active, not expired)', f.state)}${opt('expiring', 'Expiring in 7 days', f.state)}
+        ${opt('expired', 'Expired', f.state)}${opt('draft', 'Draft', f.state)}${opt('hidden', 'Hidden', f.state)}${opt('sample', 'Sample data', f.state)}</select></div>
+      <div class="field"><label class="field-label" for="lf-expiry">Expiry</label><select id="lf-expiry" class="input">
+        ${opt('', 'Any', f.expiry)}${opt('7', 'Within 7 days', f.expiry)}${opt('30', 'Within 30 days', f.expiry)}
+        ${opt('past', 'Already passed', f.expiry)}${opt('none', 'No expiry date', f.expiry)}</select></div>
+      <div class="field"><label class="field-label" for="lf-pkg">Package</label><select id="lf-pkg" class="input">
+        ${opt('', 'All', f.pkg)}${pkgs.map((p) => opt(p.id, p.name, f.pkg))}</select></div>
+      <div class="field"><label class="field-label" for="lf-cat">Category</label><select id="lf-cat" class="input">
+        ${opt('', 'All', f.cat)}${cats.map((c) => opt(c.id, c.name, f.cat))}</select></div>
+      <div class="field"><label class="field-label" for="lf-region">Region</label><select id="lf-region" class="input">
+        ${opt('', 'All', f.region)}${regions.map((r) => opt(r.id, r.name, f.region))}</select></div>
+      <div class="field"><label class="field-label" for="lf-province">Province</label><select id="lf-province" class="input"></select></div>
+      <div class="field" id="lf-city"></div>
+      <div class="field"><label class="field-label" for="lf-sort">Sort by</label><select id="lf-sort" class="input">
+        ${opt('expiry', 'Expiry date (soonest first)', f.sort)}${opt('expiry_desc', 'Expiry date (latest first)', f.sort)}
+        ${opt('newest', 'Newest', f.sort)}${opt('name', 'Name', f.sort)}</select></div>
+    </form>
+    <div id="lt"></div>`);
+
+  const $ = (s) => el.querySelector(s);
+  const fillProvinces = () => {
+    const list = f.region ? provinces.filter((p) => String(p.region_id) === String(f.region)) : provinces;
+    mount($('#lf-province'), html`${opt('', 'All', f.province)}${list.map((p) => opt(p.id, p.name, f.province))}`);
+  };
+  fillProvinces();
+  const city = placeSearch($('#lf-city'), {
+    label: 'City / Municipality', placeholder: 'Type a town…', kinds: ['city'],
+    fetcher: (q) => must(sb.rpc('search_places', { p_q: q, p_limit: 25 })),
+    onSelect: (p) => { f.city = p?.id ?? null; f.page = 0; load(); },
+  });
+  void city;
+
+  async function load() {
+    const box = $('#lt');
+    const today = manilaToday();
+    let q = sb.from('businesses').select(
+      'id, slug, name, status, starts_at, expires_at, is_featured, featured_scope, is_sample, created_at, package_id,'
+      + ' category:categories!category_id(name), location:locations!location_id(name), province:provinces!province_id(name), region:regions!region_id(name), package:packages!package_id(name, price_php, duration_months)',
+      { count: 'exact' },
+    );
+    if (f.q) q = q.ilike('name', `%${f.q.replace(/[%_]/g, '')}%`);
+    if (f.state === 'live') q = q.eq('status', 'active').or(`expires_at.is.null,expires_at.gte.${today}`);
+    if (f.state === 'expiring') q = q.eq('status', 'active').gte('expires_at', today).lte('expires_at', addDays(today, 7));
+    if (f.state === 'expired') q = q.eq('status', 'active').lt('expires_at', today);
+    if (f.state === 'draft' || f.state === 'hidden') q = q.eq('status', f.state);
+    if (f.state === 'sample') q = q.eq('is_sample', true);
+    if (f.expiry === '7' || f.expiry === '30') q = q.gte('expires_at', today).lte('expires_at', addDays(today, Number(f.expiry)));
+    if (f.expiry === 'past') q = q.lt('expires_at', today);
+    if (f.expiry === 'none') q = q.is('expires_at', null);
+    if (f.pkg) q = q.eq('package_id', f.pkg);
+    if (f.cat) q = q.eq('category_id', f.cat);
+    if (f.region) q = q.eq('region_id', f.region);
+    if (f.province) q = q.eq('province_id', f.province);
+    if (f.city) q = q.eq('location_id', f.city);
+    if (f.sort === 'expiry') q = q.order('expires_at', { ascending: true, nullsFirst: false });
+    if (f.sort === 'expiry_desc') q = q.order('expires_at', { ascending: false, nullsFirst: false });
+    if (f.sort === 'newest') q = q.order('created_at', { ascending: false });
+    q = q.order('name').range(f.page * PAGE, f.page * PAGE + PAGE - 1);
+
+    try {
+      const { data, count } = await mustCount(q);
+      const pages = Math.max(1, Math.ceil(count / PAGE));
+      mount(box, html`
+        <p class="muted">${count} listing${count === 1 ? '' : 's'}</p>
+        ${data.length ? html`<div class="table-wrap"><table class="table">
+          <thead><tr><th>Business</th><th>Location</th><th>Package</th><th>Status</th><th>Expires</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>${data.map((b) => html`<tr>
+            <td><a href="#/listings/${b.id}"><strong>${b.name}</strong></a>
+              <div class="muted small">${b.category?.name}${b.is_featured ? html` · ★ Featured (${b.featured_scope})` : ''}${b.is_sample ? ' · SAMPLE' : ''}</div></td>
+            <td>${b.location?.name}<div class="muted small">${b.province?.name || b.region?.name}</div></td>
+            <td>${b.package?.name || '—'}</td>
+            <td>${statePill(listingState(b, today))}</td>
+            <td>${fmtDate(b.expires_at)}</td>
+            <td class="row-actions">
+              <a class="btn btn-ghost btn-small" href="#/listings/${b.id}">Edit</a>
+              <button class="btn btn-ghost btn-small" type="button" data-renew="${b.id}">Renew</button>
+              <a class="btn btn-ghost btn-small" href="/b/${b.slug}" target="_blank" rel="noopener">View</a>
+            </td></tr>`)}</tbody></table></div>
+          <div class="pager">
+            <button class="btn btn-ghost btn-small" type="button" id="prev" ${f.page === 0 ? 'disabled' : ''}>← Previous</button>
+            <span class="muted">Page ${f.page + 1} of ${pages}</span>
+            <button class="btn btn-ghost btn-small" type="button" id="next" ${f.page + 1 >= pages ? 'disabled' : ''}>Next →</button>
+          </div>`
+          : html`<p class="empty-state">No listings match these filters.</p>`}`);
+      box.querySelector('#prev')?.addEventListener('click', () => { f.page -= 1; load(); });
+      box.querySelector('#next')?.addEventListener('click', () => { f.page += 1; load(); });
+      box.querySelectorAll('[data-renew]').forEach((btn) => btn.addEventListener('click', async () => {
+        const b = data.find((x) => x.id === btn.dataset.renew);
+        if (await openRenew(b)) load();
+      }));
+    } catch (err) {
+      mount(box, errorBox(err));
+    }
+  }
+
+  let timer;
+  $('#lf-q').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value.trim(); f.page = 0; load(); }, 300); });
+  $('#lf').addEventListener('submit', (e) => e.preventDefault());
+  for (const [id, key] of [['#lf-state', 'state'], ['#lf-expiry', 'expiry'], ['#lf-pkg', 'pkg'], ['#lf-cat', 'cat'], ['#lf-province', 'province'], ['#lf-sort', 'sort']]) {
+    $(id).addEventListener('change', (e) => { f[key] = e.target.value; f.page = 0; load(); });
+  }
+  $('#lf-region').addEventListener('change', (e) => { f.region = e.target.value; f.province = ''; fillProvinces(); f.page = 0; load(); });
+  await load();
+}

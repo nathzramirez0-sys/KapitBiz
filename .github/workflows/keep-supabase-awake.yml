@@ -1,0 +1,42 @@
+# Optional: keeps a FREE Supabase project from pausing after a week without activity,
+# by reading one category every 3 days.
+#
+# Setup (once): GitHub repo > Settings > Secrets and variables > Actions > New repository secret
+#   SUPABASE_URL       e.g. https://abcd1234.supabase.co
+#   SUPABASE_ANON_KEY  your anon / publishable key (the same public key as in config.js)
+#
+# Notes:
+#  - GitHub turns off scheduled workflows in a repo with no commits for 60 days. If that
+#    happens, open the Actions tab and re-enable it (GitHub emails you).
+#  - Supabase decides what counts as "activity". Check its current free-plan rules; if the
+#    project still pauses, restore it from the dashboard (data is kept) or upgrade.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '17 3 */3 * *'   # 03:17 UTC every 3rd day
+  workflow_dispatch: {}        # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read one row from Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Add the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets first."; exit 1
+          fi
+          AUTH=""
+          case "$SUPABASE_ANON_KEY" in eyJ*) AUTH="Authorization: Bearer $SUPABASE_ANON_KEY";; esac
+          status=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" ${AUTH:+-H "$AUTH"} \
+            "$SUPABASE_URL/rest/v1/categories?select=id&limit=1")
+          echo "Supabase answered HTTP $status"
+          test "$status" = "200"
