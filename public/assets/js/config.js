@@ -60,9 +60,9 @@ export const config = {
 
   supabase: {
     // PLACEHOLDER: Supabase > Project Settings > Data API (or API Keys).
-    url: 'https://YOUR-PROJECT-REF.supabase.co',
+    url: 'https://fjxyrpjbwdxhljqomacm.supabase.co',
     // The "anon public" key (starts with eyJ...) or the newer "publishable" key (sb_publishable_...).
-    anonKey: 'YOUR-ANON-OR-PUBLISHABLE-KEY',
+    anonKey: 'sb_publishable_ZU3QgTX88e80ZpajTfjeFw_O5Fk-RhR',
     photoBucket: 'business-photos',
   },
 };
