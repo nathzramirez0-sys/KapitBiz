@@ -218,7 +218,7 @@ Before pushing, check that you didn't add a secret: `git diff --cached` should s
 
 1. Sign up at <https://dash.cloudflare.com> (free).
 2. Go to **Workers & Pages** → **Create** → **Pages** tab → **Connect to Git**.
-   (Cloudflare also promotes "Workers" for new sites. If you only see Workers, look for the Pages option or "Import a repository" and use the same settings.)
+   (Cloudflare also promotes "Workers" for new sites. **A Worker works too:** import the KapitBiz repo as a Worker named `kapitbiz` and keep the default deploy command (`npx wrangler deploy`). It reads `wrangler.jsonc`, which serves `public/` and runs the sitemap, robots.txt and link-preview code from `worker/index.js`. Your address then ends in `.workers.dev`.)
 3. Connect GitHub and choose the **KapitBiz** repository.
 4. Settings:
    - **Production branch:** `main`
