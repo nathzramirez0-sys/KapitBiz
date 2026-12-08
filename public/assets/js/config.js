@@ -49,7 +49,7 @@ export const config = {
 
   site: {
     // PLACEHOLDER: your live address, used in share links and SEO tags.
-    url: 'https://kapitbiz.nathzramirez0.workers.dev',
+    url: 'https://kapitbiz.pages.dev',
     language: 'en',          // default language; text lives in /assets/js/i18n/
     locale: 'en-PH',
     currency: 'PHP',
