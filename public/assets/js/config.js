@@ -22,17 +22,17 @@ export const config = {
 
   // Restrained palette. These are copied into CSS variables when the page loads.
   colors: {
-    primary: '#0E5A6B',      // deep teal: buttons, links, header accents
-    primaryDark: '#0A4250',  // hover / pressed
-    primarySoft: '#E3F0F2',  // light tint backgrounds
-    accent: '#E9A23B',       // mango: "Featured" badge, highlights
-    ink: '#1B2530',          // main text
-    muted: '#56616D',        // secondary text (passes WCAG AA on white)
-    bg: '#F6F5F1',           // page background
+    primary: '#0B6B74',      // deep teal: buttons, links, header accents
+    primaryDark: '#084F56',  // hover / pressed
+    primarySoft: '#E5F2F2',  // light tint backgrounds
+    accent: '#F2A33A',       // mango: "Featured" badge, highlights
+    ink: '#12202B',          // main text
+    muted: '#5A6573',        // secondary text (passes WCAG AA on white)
+    bg: '#F8F7F3',           // page background
     surface: '#FFFFFF',      // cards
-    border: '#DEDBD2',
-    success: '#1E7B4D',      // "Open now"
-    danger: '#B3261E',
+    border: '#E6E3DC',
+    success: '#15803D',      // "Open now"
+    danger: '#B42318',
   },
 
   // How customers and business owners reach YOU. All PLACEHOLDERS — replace them.

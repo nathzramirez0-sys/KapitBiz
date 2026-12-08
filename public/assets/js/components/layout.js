@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { html, raw, safeUrl } from '../lib/html.js';
 import { t } from '../i18n/index.js';
 import { telHref, mailHref, messengerHref } from '../lib/format.js';
+import { icon } from './icons.js';
 
 export function wordmark() {
   const b = config.brand;
@@ -52,10 +53,10 @@ export function footer() {
         <div>
           <h2 class="footer-title">${t('footer.contactTitle')}</h2>
           <ul class="footer-list">
-            ${msg ? html`<li><a href="${msg}" rel="noopener" target="_blank">Messenger</a></li>` : ''}
-            ${tel ? html`<li><a href="${tel}">${c.phone}</a></li>` : ''}
-            ${mail ? html`<li><a href="${mail}">${c.email}</a></li>` : ''}
-            ${fb ? html`<li><a href="${fb}" rel="noopener" target="_blank">Facebook</a></li>` : ''}
+            ${msg ? html`<li><a href="${msg}" rel="noopener" target="_blank">${icon('message')}Messenger</a></li>` : ''}
+            ${tel ? html`<li><a href="${tel}">${icon('phone')}${c.phone}</a></li>` : ''}
+            ${mail ? html`<li><a href="${mail}">${icon('mail')}${c.email}</a></li>` : ''}
+            ${fb ? html`<li><a href="${fb}" rel="noopener" target="_blank">${icon('facebook')}Facebook</a></li>` : ''}
           </ul>
         </div>
         <div>
@@ -113,7 +114,7 @@ export function errorState(onRetryId = 'retry') {
 }
 
 export function emptyState(title, text, extra = '') {
-  return html`<div class="empty-state"><span class="empty-icon" aria-hidden="true">🔎</span><h2>${title}</h2><p>${text}</p>${extra}</div>`;
+  return html`<div class="empty-state"><span class="empty-icon">${icon('search')}</span><h2>${title}</h2><p>${text}</p>${extra}</div>`;
 }
 
 export function pageShell(inner) {
