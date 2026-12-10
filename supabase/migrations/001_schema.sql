@@ -831,10 +831,8 @@ on conflict (slug) do nothing;
 -- PLACEHOLDER PRICES — change them in Admin > Packages before you launch.
 insert into public.packages (code, name, description, price_php, period_label, duration_months, photo_limit,
                              features, allows_featured, is_highlighted, sort_order) values
-  ('free', 'Free', 'A simple listing so customers can find and contact you.', 0, 'per year', 12, 1,
-   array['Business name, category and location', 'Phone and Messenger buttons'], false, false, 10),
   ('basic', 'Basic', 'A complete business page with photos and opening hours.', 499, 'per year', 12, 6,
-   array['Everything in Free', 'Opening hours with "Open now"', 'Facebook, WhatsApp and website links', 'Full description and services'], false, true, 20),
+   array['Business name, category and location', 'Phone and Messenger buttons', 'Opening hours with "Open now"', 'Facebook, WhatsApp and website links', 'Full description and services'], false, true, 20),
   ('featured', 'Featured', 'Top placement in your town, province or nationwide.', 1499, 'per year', 12, 12,
    array['Everything in Basic', 'Shown first in search results for your area', 'Featured badge', 'Homepage spot (nationwide featured)'], true, false, 30)
 on conflict (code) do nothing;

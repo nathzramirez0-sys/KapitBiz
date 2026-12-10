@@ -125,7 +125,7 @@ ins as (
     from s
     join public.categories c on c.slug = s.cat
     join public.locations  l on l.psgc_code = s.psgc
-    join public.packages   p on p.code = s.pkg
+    left join public.packages p on p.code = s.pkg   -- 'free' rows get no package (1 photo); the Free package was removed
     join hours h on h.kind = s.hours_kind
   on conflict (slug) do nothing
   returning id, name, package_id

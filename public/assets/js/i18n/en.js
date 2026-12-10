@@ -281,7 +281,7 @@ export default {
     stepsTitle: 'Get listed in 5 easy steps',
     steps: [
       { title: 'Message us', text: 'Send a message on Messenger, call, or email.' },
-      { title: 'Agree on a package', text: 'Choose Free, Basic or Featured. We will answer your questions.' },
+      { title: 'Agree on a package', text: 'Choose the package that fits your business. We will answer your questions.' },
       { title: 'Pay', text: 'Pay through {methods}. We send you a confirmation.' },
       { title: 'Send your details', text: 'Business name, address, contact numbers, opening hours, a short description and photos.' },
       { title: 'Go live', text: 'We publish your page and send you the link to share.' },

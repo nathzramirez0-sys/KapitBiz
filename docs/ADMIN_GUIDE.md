@@ -45,7 +45,7 @@ You can't set a listing Active until the consent box is ticked.
 
 On a saved listing, scroll to **Photos** → **Add photos**.
 - Pick JPG, PNG or WebP. Phone photos are fine: they're shrunk in your browser to about 1200 px and saved as WebP before upload.
-- The number allowed depends on the package (Free 1, Basic 6, Featured 12; you can change these in **Packages**).
+- The number allowed depends on the package (no package 1, Basic 6, Featured 12; you can change these in **Packages**).
 - The **first photo is the cover**. Use ↑ / ↓ to reorder.
 - Fill in the photo description ("Front of the store", "Bestseller: bulalo"). It helps blind visitors and Google.
 - Only upload photos the owner sent you or allowed you to use.

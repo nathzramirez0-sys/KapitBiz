@@ -132,10 +132,10 @@ test('resolve_place understands provinces, NCR and independent cities', async ()
   assert.equal(bad.area_kind, null);
 });
 
-test('photo limit follows the package', async () => {
-  const biz = (await db.query(`select b.id, p.photo_limit from public.businesses b join public.packages p on p.id = b.package_id
+test('photo limit follows the package (no package = 1 photo)', async () => {
+  const biz = (await db.query(`select b.id, b.package_id from public.businesses b
                                 where b.slug = 'sample-nasugbu-beach-cottages'`)).rows[0];
-  assert.equal(biz.photo_limit, 1);
+  assert.equal(biz.package_id, null); // the Free package was removed; these listings have no package
   await db.query(`insert into public.business_photos (business_id, storage_path) values ($1, 'x/1.webp')`, [biz.id]);
   await assert.rejects(db.query(`insert into public.business_photos (business_id, storage_path) values ($1, 'x/2.webp')`, [biz.id]),
     /Photo limit reached/);
