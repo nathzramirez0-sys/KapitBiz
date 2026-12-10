@@ -4,7 +4,7 @@ import { html, mount } from './lib/html.js';
 import { route, start } from './lib/router.js';
 import { isDemo } from './lib/api.js';
 import { t } from './i18n/index.js';
-import { header, footer, initHeader, markActiveNav } from './components/layout.js';
+import { header, footer, markActiveNav, setChrome } from './components/layout.js';
 import { homePage } from './pages/home.js';
 import { directoryPage } from './pages/directory.js';
 import { businessPage } from './pages/business.js';
@@ -19,7 +19,6 @@ document.documentElement.lang = config.site.language === 'fil' ? 'fil' : 'en';
 
 mount(document.getElementById('site-header'), header());
 mount(document.getElementById('site-footer'), footer());
-initHeader(document.getElementById('site-header'));
 
 if (!isConfigured()) {
   const bar = document.getElementById('setup-banner');
@@ -27,22 +26,31 @@ if (!isConfigured()) {
   bar.hidden = false;
 }
 
-route('/', homePage);
-route('/directory', directoryPage);
-route('/search', directoryPage);
-route('/b/:slug', businessPage);
-route('/packages', packagesPage);
-route('/pricing', packagesPage);
-route('/contact', contactPage);
-route('/how-it-works', contactPage);
-route('/about', aboutPage);
-route('/faq', faqPage);
-route('/terms', termsPage);
-route('/privacy', privacyPage);
-route('/404', notFoundPage);
-route('/:area', placePage);
-route('/:area/:city', placePage);
-route('/:area/:city/:category', placePage);
+// Each route sets its page chrome first (see setChrome in components/layout.js):
+// the phone tab bar everywhere, except business pages, where the Call/Message dock replaces it;
+// the sticky category strip on the homepage and the directory (its category filter).
+// The nav is marked right away too, so the tab bar does not point at the previous page while
+// the new one loads (start() marks it again once the page is drawn).
+const TABBAR = { tabbar: true };
+const CATBAR = { tabbar: true, catbar: true };
+const page = (handler, chrome = TABBAR) => (ctx) => { setChrome(chrome); markActiveNav(ctx.path); return handler(ctx); };
+
+route('/', page(homePage, CATBAR));
+route('/directory', page(directoryPage, CATBAR));
+route('/search', page(directoryPage, CATBAR));
+route('/b/:slug', page(businessPage, { dock: true }));
+route('/packages', page(packagesPage));
+route('/pricing', page(packagesPage));
+route('/contact', page(contactPage));
+route('/how-it-works', page(contactPage));
+route('/about', page(aboutPage));
+route('/faq', page(faqPage));
+route('/terms', page(termsPage));
+route('/privacy', page(privacyPage));
+route('/404', page(notFoundPage));
+route('/:area', page(placePage));
+route('/:area/:city', page(placePage));
+route('/:area/:city/:category', page(placePage));
 
 start((path) => {
   markActiveNav(path);

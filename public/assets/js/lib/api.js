@@ -62,7 +62,7 @@ export const getRegions = () => cached('regions', () =>
 export const getProvinces = () => cached('provinces', () =>
   select('provinces', 'select=id,name,slug,region_id&is_active=eq.true&order=name'));
 export const getPackages = () => cached('packages', () =>
-  select('packages', 'select=code,name,description,price_php,period_label,photo_limit,features,is_highlighted&is_active=eq.true&order=sort_order'), 60 * 1000);
+  select('packages', 'select=code,name,description,price_php,period_label,photo_limit,features,is_highlighted,allows_featured&is_active=eq.true&order=sort_order'), 60 * 1000);
 
 export function getCities({ provinceId, regionId } = {}) {
   const filter = provinceId ? `province_id=eq.${Number(provinceId)}`

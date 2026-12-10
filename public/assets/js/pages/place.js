@@ -1,16 +1,49 @@
-// /[province]/[city-or-municipality]/[category]   (Metro Manila uses /metro-manila/...)
+// Place pages: /<province-or-region>, /<area>/<city-or-municipality>, /<area>/<city>/<category>
+// (Metro Manila and the other regions use /metro-manila/...).
+// A compact dark header (breadcrumb, place kind, h1, one-line description), then chips for the
+// cities/categories of this place that have live listings (with their counts), the listings
+// with "Load more", and a note for owners. Every count comes from the database.
+// Unknown places show the not-found page.
 import { html, mount } from '../lib/html.js';
 import { rpc } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t } from '../i18n/index.js';
 import { showResults } from '../components/results.js';
 import { breadcrumb, emptyState, errorState, loading } from '../components/layout.js';
+import { categoryLook } from '../components/categories.js';
+import { icon } from '../components/icons.js';
 import { notFoundPage } from './notfound.js';
+
+const enc = encodeURIComponent;
+const countOf = (i) => Number(i.count ?? i.listing_count) || 0;
+const sum = (items) => items.reduce((n, i) => n + countOf(i), 0);
+
+/** Count bubble; screen readers hear "3 listings", not a bare number. */
+const chipCount = (n) => html`<span class="place-chip__count">${n}<span class="sr-only"> ${n === 1
+  ? t('common.listingWord') : t('common.listingsWord')}</span></span>`;
+
+/** One chip. current: this chip is the page being shown (aria-current="page"). */
+const chip = ({ href, label, count, current = false, look = null }) => html`<li>
+  <a class="place-chip" href="${href}"${current ? html` aria-current="page"` : ''}>
+    ${look ? html`<span class="squircle ${look.tone}" aria-hidden="true">${icon(look.icon)}</span>` : ''}
+    <span class="place-chip__name">${label}</span>${chipCount(count)}</a></li>`;
+
+/** A titled row of chips (a swipe row on phones, wrapping from 768px). */
+const chipGroup = (id, iconName, title, chips) => html`
+  <div class="place-group">
+    <h2 class="place-group__title" id="${id}">${icon(iconName)}${title}</h2>
+    <ul class="list-reset place-chips" aria-labelledby="${id}">${chips}</ul>
+  </div>`;
+
+/** The dark header shell with a spinner, so the page does not flash light then dark. */
+const loadingHero = () => html`<section class="place-hero place-hero--loading">
+  <div class="mesh" aria-hidden="true"></div><div class="gridlines" aria-hidden="true"></div>
+  <div class="container">${loading()}</div></section>`;
 
 export async function placePage({ params, signal }) {
   const { area, city = null, category = null } = params;
   const main = document.getElementById('main');
-  mount(main, html`<div class="container page">${loading()}</div>`);
+  mount(main, loadingHero());
 
   let info;
   try {
@@ -18,7 +51,8 @@ export async function placePage({ params, signal }) {
   } catch (err) {
     if (signal.aborted) return;
     console.error(err);
-    mount(main, html`<div class="container page">${errorState('place-retry')}</div>`);
+    setPage({ title: t('common.errorTitle'), noindex: true });
+    mount(main, html`<div class="container page">${errorState('place-retry', { level: 1 })}</div>`);
     main.querySelector('#place-retry').addEventListener('click', () => placePage({ params, signal }));
     return;
   }
@@ -28,76 +62,137 @@ export async function placePage({ params, signal }) {
     return;
   }
 
-  const areaName = info.area_kind === 'province' ? info.province.name : info.region.name;
+  const isProvince = info.area_kind === 'province';
+  const areaName = isProvince ? info.province.name : info.region.name;
   const areaSlug = area.toLowerCase();
   const loc = info.location;
   const cat = info.category;
+  const areaHref = `/${enc(areaSlug)}`;
+  const cityHref = loc ? `${areaHref}/${enc(loc.slug)}` : null;
+  const placeName = loc ? loc.name : areaName;
 
-  let title; let description;
+  let title; let description; let lead;
   if (cat && loc) {
     title = t('place.titleCategoryCity', { category: cat.name, city: loc.name, area: areaName });
     description = t('place.descCategoryCity', { category: cat.name, city: loc.name, area: areaName });
+    lead = t('place.leadCategory');
   } else if (loc) {
     title = t('place.titleCity', { city: loc.name, area: areaName });
     description = t('place.descCity', { city: loc.name, area: areaName });
+    lead = t('place.leadCity', { city: loc.name });
   } else {
     title = t('place.titleArea', { area: areaName });
-    description = t('place.descAreaPlain', { area: areaName });
+    description = t('place.descAreaPlain', { area: areaName });   // the top categories are added once they load
+    lead = t('place.leadArea', { area: areaName });
   }
+  setPage({ title, description });
 
-  const crumbs = [{ label: t('nav.home'), href: '/' }, { label: areaName, href: `/${areaSlug}` }];
-  if (loc) crumbs.push({ label: loc.name, href: `/${areaSlug}/${loc.slug}` });
-  if (cat) crumbs.push({ label: cat.name, href: '#' });
+  let kind;
+  if (loc) kind = t(loc.type === 'municipality' ? 'place.kindMunicipality' : 'place.kindCity', { area: areaName });
+  else kind = isProvince && info.region?.name ? t('place.kindProvince', { region: info.region.name }) : t('place.kindRegion');
+  const look = cat ? categoryLook(cat) : null;
+
+  const crumbs = [{ label: t('nav.home'), href: '/' }, { label: areaName, href: areaHref }];
+  if (loc) crumbs.push({ label: loc.name, href: cityHref });
+  if (cat) crumbs.push({ label: cat.name });
+
+  // Empty: say so, invite owners, and offer the next place up (city -> area -> directory)
+  const parent = cat ? { href: cityHref, label: t('place.emptyBack', { place: loc.name }) }
+    : loc ? { href: areaHref, label: t('place.emptyBack', { place: areaName }) }
+      : { href: '/directory', label: t('place.emptyDirectory') };
+  const empty = emptyState(t('place.emptyTitle'),
+    cat ? t('place.emptyTextCategory', { category: cat.name, place: placeName }) : t('place.emptyText'),
+    html`<p>${t('place.emptyOwner')}</p>
+      <p class="place-empty__actions">
+        <a class="btn btn--dark" href="/contact">${t('nav.listYourBusiness')}${icon('arrow-right')}</a>
+        <a class="btn" href="${parent.href}">${parent.label}</a>
+      </p>`,
+    { iconName: 'store' });
 
   mount(main, html`
-    <div class="container page">
-      ${breadcrumb(crumbs)}
-      <h1>${title}</h1>
-      <div id="place-browse"></div>
-      <section id="results" aria-label="${title}"></section>
+    <section class="place-hero" aria-labelledby="place-title">
+      <div class="mesh" aria-hidden="true"></div>
+      <div class="gridlines" aria-hidden="true"></div>
+      <div class="place-hero__art ${look ? look.tone : 'tone-brand'}" aria-hidden="true">
+        <span class="cover__rings"></span><span class="cover__glass">${icon(look ? look.icon : 'map-pin')}</span>
+      </div>
+      <div class="container">
+        ${breadcrumb(crumbs)}
+        <div class="place-hero__body">
+          <p class="eyebrow-chip"><span class="eyebrow-chip__icon" aria-hidden="true">${icon('map-pin')}</span>${kind}</p>
+          <div class="place-hero__head">
+            ${look ? html`<span class="squircle ${look.tone}" aria-hidden="true">${icon(look.icon)}</span>` : ''}
+            <h1 class="place-hero__title" id="place-title">${title}</h1>
+          </div>
+          <p class="place-hero__lead">${lead}</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="place-body">
+      <div class="container">
+        <nav class="place-browse" id="place-browse" aria-label="${t('place.browseLabel', { place: placeName })}" hidden></nav>
+        <section class="place-results" aria-labelledby="results-title">
+          <h2 class="place-results__title" id="results-title">${t('place.resultsTitle')}</h2>
+          <div id="results"></div>
+        </section>
+        <aside class="panel owner place-owner" id="place-owner" aria-labelledby="place-owner-title" hidden>
+          <span class="squircle squircle--md tone-brand" aria-hidden="true">${icon('store')}</span>
+          <p class="owner__text"><strong id="place-owner-title">${t('place.ownerTitle', { place: placeName })}</strong>${t('place.ownerText')}</p>
+          <a class="link-arrow" href="/contact">${t('nav.listYourBusiness')}${icon('arrow-right')}</a>
+        </aside>
+      </div>
     </div>`);
 
   const args = {
-    p_region_id: info.area_kind === 'region' ? info.region.id : null,
-    p_province_id: info.area_kind === 'province' ? info.province.id : null,
+    p_region_id: isProvince ? null : info.region.id,
+    p_province_id: isProvince ? info.province.id : null,
     p_location_id: loc?.id ?? null,
     p_category_id: cat?.id ?? null,
     p_sort: 'relevance',
   };
 
-  // Browse chips: only places/categories that currently have live listings.
+  // Browse chips: only the places/categories that currently have live listings.
   const browse = main.querySelector('#place-browse');
-  const chips = (items, hrefFor, activeSlug) => html`<ul class="chip-list">${items.map((i) => html`<li>
-      <a class="chip${i.slug === activeSlug ? ' chip-active' : ''}" href="${hrefFor(i)}" ${i.slug === activeSlug ? html`aria-current="page"` : ''}>
-        ${i.icon ? html`<span aria-hidden="true">${i.icon}</span> ` : ''}${i.name} <span class="chip-count">${i.count ?? i.listing_count}</span></a></li>`)}</ul>`;
-
   const browseTask = (async () => {
     if (loc) {
       const cats = await rpc('browse_city_categories', { p_location_id: loc.id }, { signal });
       if (signal.aborted || !cats.length) return;
-      mount(browse, html`<h2 class="section-subtitle">${t('place.categoriesTitle')}</h2>
-        ${chips(cats, (c) => `/${areaSlug}/${loc.slug}/${c.slug}`, cat?.slug)}`);
+      mount(browse, chipGroup('place-cats', 'layout-grid', t('place.categoriesTitle'), [
+        chip({ href: cityHref, label: t('place.allCategories'), count: sum(cats), current: !cat,
+          look: { icon: 'layout-grid', tone: 'tone-brand' } }),
+        ...cats.map((c) => chip({ href: `${cityHref}/${enc(c.slug)}`, label: c.name, count: countOf(c),
+          current: c.slug === cat?.slug, look: categoryLook(c) })),
+      ]));
     } else {
       const data = await rpc('browse_area', { p_area: areaSlug }, { signal });
       if (signal.aborted) return;
-      const catNames = data.categories.slice(0, 4).map((c) => c.name).join(', ');
-      if (catNames) setPage({ title, description: t('place.descArea', { area: areaName, categories: catNames }) });
-      const filterKey = info.area_kind === 'province' ? 'province' : 'region';
+      const cities = data?.cities || [];
+      const cats = data?.categories || [];
+      const top = cats.slice(0, 4).map((c) => c.name).join(', ');
+      if (top) description = t('place.descArea', { area: areaName, categories: top });
+      if (!cities.length && !cats.length) return;
+      const filterKey = isProvince ? 'province' : 'region';
       mount(browse, html`
-        ${data.cities.length ? html`<h2 class="section-subtitle">${t('place.citiesTitle')}</h2>
-          ${chips(data.cities, (c) => `/${c.area_slug}/${c.slug}`)}` : ''}
-        ${data.categories.length ? html`<h2 class="section-subtitle">${t('place.categoriesTitle')}</h2>
-          ${chips(data.categories, (c) => `/directory?${filterKey}=${encodeURIComponent(areaSlug)}&category=${encodeURIComponent(c.slug)}`)}` : ''}`);
+        ${cities.length ? chipGroup('place-cities', 'map-pin', t('place.citiesTitle'), [
+          chip({ href: areaHref, label: t('place.allIn', { place: areaName }), count: sum(cities), current: true }),
+          ...cities.map((c) => chip({ href: `/${enc(c.area_slug)}/${enc(c.slug)}`, label: c.name, count: countOf(c) })),
+        ]) : ''}
+        ${cats.length ? chipGroup('place-cats', 'layout-grid', t('place.categoriesTitle'),
+          cats.map((c) => chip({ href: `/directory?${filterKey}=${enc(areaSlug)}&category=${enc(c.slug)}`,
+            label: c.name, count: countOf(c), look: categoryLook(c) }))) : ''}`);
     }
+    browse.hidden = false;
   })().catch((err) => { if (!signal.aborted) console.error(err); });
 
-  const results = await showResults(main.querySelector('#results'), args, {
-    signal,
-    empty: emptyState(t('place.emptyTitle'), t('place.emptyText'),
-      html`<p><a href="/contact">${t('directory.emptyOwner')}</a></p>`),
-  });
+  const results = await showResults(main.querySelector('#results'), args, { signal, empty });
+  if (signal.aborted) return;
+  const hasListings = results.total > 0;
+  // The empty state brings its own heading and the owner invitation (an error keeps "Listings")
+  main.querySelector('#results-title').hidden = !!main.querySelector('#results .empty-state:not([role="alert"])');
+  main.querySelector('#place-owner').hidden = !hasListings;
+  await browseTask;
   if (signal.aborted) return;
   // Empty places are valid URLs, but we ask search engines not to index them.
-  setPage({ title, description, noindex: results.total === 0 });
-  await browseTask;
+  setPage({ title, description, noindex: !hasListings });
 }

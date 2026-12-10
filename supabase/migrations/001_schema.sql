@@ -439,6 +439,9 @@ returns tsquery language sql immutable set search_path = '' as $$
 $$;
 
 -- Directory search. Featured listings whose scope covers the chosen place come first.
+-- `hours` is returned so listing cards can show "Open now" / "Closed now". Postgres cannot change
+-- a function's result columns in place, so the old version is dropped first (safe to re-run).
+drop function if exists public.search_businesses(text, integer, integer, integer, integer, text, integer, integer);
 create or replace function public.search_businesses(
   p_q            text    default null,
   p_region_id    integer default null,
@@ -453,7 +456,7 @@ returns table (
   id uuid, slug text, name text, short_description text, tags text[],
   category_name text, category_slug text, category_icon text,
   location_name text, location_slug text, area_slug text, province_name text, region_name text,
-  is_featured boolean, is_sample boolean, thumb_path text, total_count bigint
+  is_featured boolean, is_sample boolean, thumb_path text, hours jsonb, total_count bigint
 )
 language sql stable set search_path = '' as $$
   with q as (select public.to_prefix_tsquery(p_q) as tsq),
@@ -463,7 +466,7 @@ language sql stable set search_path = '' as $$
   hits as (
     -- explicit columns: visitors may only read the public ones
     select b.id, b.slug, b.name, b.short_description, b.tags, b.category_id, b.location_id,
-           b.region_id, b.province_id, b.is_sample, b.created_at,
+           b.region_id, b.province_id, b.is_sample, b.created_at, b.hours,
       (b.is_featured and (
           b.featured_scope = 'nationwide'
        or (b.featured_scope = 'province' and b.province_id is not null
@@ -484,6 +487,7 @@ language sql stable set search_path = '' as $$
          h.featured_hit, h.is_sample,
          (select ph.thumb_path from public.business_photos ph where ph.business_id = h.id
            order by ph.sort_order, ph.created_at limit 1),
+         h.hours,
          count(*) over ()
     from hits h
     join public.categories c on c.id = h.category_id
@@ -503,8 +507,9 @@ create or replace function public.featured_businesses(p_limit integer default 8)
 returns setof jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'id', b.id, 'slug', b.slug, 'name', b.name, 'short_description', b.short_description,
-    'category_name', c.name, 'category_icon', c.icon, 'location_name', l.name,
+    'category_name', c.name, 'category_slug', c.slug, 'category_icon', c.icon, 'location_name', l.name,
     'province_name', p.name, 'region_name', r.name, 'is_featured', true, 'is_sample', b.is_sample,
+    'hours', b.hours,
     'thumb_path', (select ph.thumb_path from public.business_photos ph where ph.business_id = b.id
                     order by ph.sort_order, ph.created_at limit 1))
   from public.businesses b

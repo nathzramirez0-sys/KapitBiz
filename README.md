@@ -53,6 +53,7 @@ KapitBiz/
 │                                  link previews for business pages on Facebook/Messenger
 ├── supabase/
 │   ├── migrations/001_schema.sql   ← ★ the database: tables, security rules, search
+│   ├── migrations/004_cards_show_hours.sql ← update for databases set up before it (see Step 2)
 │   ├── seed/002_locations.sql      ← all 1,642 cities/municipalities (PSGC)
 │   ├── seed/003_sample_data.sql    ← 20 SAMPLE businesses (delete before launch)
 │   ├── seed/delete_sample_data.sql
@@ -117,6 +118,8 @@ For each file:
 | 1 | `supabase/migrations/001_schema.sql` | Tables, security rules, search, photo storage, categories, packages |
 | 2 | `supabase/seed/002_locations.sql` | All regions, provinces and cities/municipalities (about 550 KB; it takes a few seconds) |
 | 3 | `supabase/seed/003_sample_data.sql` | 20 SAMPLE businesses so the site doesn't look empty while you test. Should end by showing `20`. |
+
+> **Set up your database before `004_cards_show_hours.sql` existed?** Paste and run `supabase/migrations/004_cards_show_hours.sql` once, the same way. It lets listing cards show "Open now" / "Closed now". New installs don't need it: file 1 already includes it.
 
 > If file 2 is too big to paste, skip it for now. After Step 5, import `data/psgc/locations.csv` in **Admin → Locations → Re-import from CSV**, then run file 3.
 

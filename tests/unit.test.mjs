@@ -7,6 +7,9 @@ import { phDigits, telHref, whatsappHref, messengerHref, mailHref, peso, truncat
 import { businessTitle, businessJsonLd } from '../public/assets/js/lib/business-seo.js';
 import { slugify, displayCityName, fixMojibake, splitRegionName } from '../scripts/psgc/import-psgc.mjs';
 import { injectHead, safeJson } from '../functions/_lib/shared.js';
+import { categoryLook } from '../public/assets/js/components/categories.js';
+import { hasIcon } from '../public/assets/js/components/icons.js';
+import { ISLANDS, islandOf } from '../public/assets/js/lib/islands.js';
 
 test('html`` escapes database values (XSS)', () => {
   const name = '<img src=x onerror=alert(1)>"\'`&';
@@ -123,4 +126,40 @@ test('PSGC import helpers', () => {
   assert.equal(fixMojibake('Normal'), 'Normal');
   assert.deepEqual(splitRegionName('1300000000', 'National Capital Region (NCR)'), { name: 'Metro Manila', short: 'NCR', slug: 'metro-manila' });
   assert.equal(splitRegionName('0700000000', 'Region VII (Central Visayas)').slug, 'central-visayas');
+});
+
+test('category looks: every starting category is mapped, new ones get a safe fallback', () => {
+  const starting = ['food-and-restaurants', 'shops-and-retail', 'resorts-and-lodging', 'tours-and-travel',
+    'health-and-wellness', 'beauty-and-salon', 'education-and-training', 'repair-and-home-services',
+    'hardware-and-construction', 'farm-and-agriculture', 'transport-and-rentals', 'events-and-weddings',
+    'professional-services', 'others'];
+  for (const slug of starting) {
+    const look = categoryLook({ slug, name: 'x' });
+    assert.ok(hasIcon(look.icon), `${slug}: icon ${look.icon} exists`);
+    assert.match(look.tone, /^tone-[a-z]+$/, `${slug}: tone`);
+    assert.notEqual(look.tone, 'tone-brand', `${slug} has its own tone`);
+    assert.ok(look.short && !look.short.includes('.'), `${slug}: short label is real text, not a missing i18n key`);
+  }
+  assert.equal(categoryLook({ slug: 'food-and-restaurants' }).short, 'Food');
+  // Some queries return only the name: it maps through the same slug rule
+  assert.equal(categoryLook({ name: 'Food and Restaurants' }).tone, 'tone-food');
+  assert.equal(categoryLook({ name: 'Shops & Retail' }).tone, 'tone-shops');
+  // A category added later in Admin: store icon, brand tone, full name
+  assert.deepEqual(categoryLook({ slug: 'pet-supplies', name: 'Pet Supplies' }), { icon: 'store', tone: 'tone-brand', short: 'Pet Supplies' });
+  assert.deepEqual(categoryLook({}), { icon: 'store', tone: 'tone-brand', short: '' });
+  assert.deepEqual(categoryLook(null), { icon: 'store', tone: 'tone-brand', short: '' });
+  assert.ok(hasIcon('store'));
+});
+
+test('island groups for every region in the location data', () => {
+  const expected = {
+    'Ilocos Region': 'luzon', 'Cagayan Valley': 'luzon', 'Central Luzon': 'luzon', CALABARZON: 'luzon',
+    MIMAROPA: 'luzon', 'Bicol Region': 'luzon', 'Cordillera (CAR)': 'luzon', 'Metro Manila': 'luzon',
+    'Western Visayas': 'visayas', 'Central Visayas': 'visayas', 'Eastern Visayas': 'visayas', 'Negros Island Region': 'visayas',
+    'Zamboanga Peninsula': 'mindanao', 'Northern Mindanao': 'mindanao', 'Davao Region': 'mindanao',
+    SOCCSKSARGEN: 'mindanao', Caraga: 'mindanao', 'BARMM (Bangsamoro)': 'mindanao',
+  };
+  for (const [region, island] of Object.entries(expected)) assert.equal(islandOf(region), island, region);
+  assert.equal(islandOf(null), 'luzon', 'unknown regions fall back to Luzon');
+  assert.deepEqual(ISLANDS, ['luzon', 'visayas', 'mindanao']);
 });

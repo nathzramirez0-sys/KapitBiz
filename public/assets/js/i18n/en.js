@@ -24,6 +24,11 @@ export default {
     loading: 'Loading…',
     photoOf: 'Photo of {name}',
     photoNumber: 'Photo {n} of {total}',
+    homeLink: '{brand} home',
+    quickNav: 'Quick navigation',
+    categoriesNav: 'Categories',
+    footerNav: 'Footer',
+    popularSearches: 'Popular searches',
   },
 
   nav: {
@@ -48,6 +53,8 @@ export default {
     municipality: 'Municipality',
     listings: '{count} listings',
     listing: '1 listing',
+    listingWord: 'listing',
+    listingsWord: 'listings',
     viewAll: 'View all',
     backToDirectory: 'Back to directory',
     errorTitle: 'Something went wrong',
@@ -63,8 +70,20 @@ export default {
     wherePlaceholder: 'Province, city or town',
     anywhere: 'Anywhere in the Philippines',
     noPlaces: 'No matching place',
+    placesFound: '{count} places found. Use the up and down arrow keys to choose one.',
+    placesOne: '1 place found. Use the down arrow key to choose it.',
     hasListings: '{count} listed',
     kind: { region: 'Region', province: 'Province', city: 'City / Municipality' },
+  },
+
+  // Short labels for the category strip on the homepage. New categories show their full name.
+  categories: {
+    all: 'All',
+    short: {
+      food: 'Food', shops: 'Shops', resorts: 'Resorts', tours: 'Tours', health: 'Health', beauty: 'Beauty',
+      education: 'Education', repair: 'Repair', hardware: 'Hardware', farm: 'Farm', transport: 'Transport',
+      events: 'Events', pro: 'Professional', others: 'Others',
+    },
   },
 
   home: {
@@ -74,15 +93,50 @@ export default {
     heroText: 'Shops, food, resorts, repairs and services from every province — all in one place.',
     popularLabel: 'Popular:',
     popular: ['Lechon', 'Resort', 'Aircon repair', 'Car rental', 'Catering'],
+    categoriesEyebrow: 'Directory',
     categoriesTitle: 'Browse by category',
     categoriesText: 'Find the right shop or service in a few taps.',
+    provincesEyebrow: 'Places',
     provincesTitle: 'Browse by province',
     provincesText: 'Places with businesses listed so far.',
     provincesEmpty: 'New places are added as businesses join.',
+    islands: { luzon: 'Luzon', visayas: 'Visayas', mindanao: 'Mindanao' },
+    featuredEyebrow: 'Spotlight',
     featuredTitle: 'Featured businesses',
     featuredText: 'Local businesses in the spotlight.',
+    recentEyebrow: 'Just added',
     recentTitle: 'Recently added',
     recentText: 'The newest businesses on {brand}.',
+    moreEyebrow: 'Explore',
+    moreTitle: 'More to discover',
+    moreText: 'More businesses recently listed on {brand}.',
+    moreAllTitle: 'Open the full directory',
+    moreAllText: 'Every category, every province with listings',
+    howEyebrow: 'For business owners',
+    howTitle: 'How it works',
+    howText: 'Message us, choose a package, and we set up your page for you.',
+    howLink: 'See all the steps',
+    // Exactly four cards (the layout and the small illustrations are made for four).
+    how: [
+      { n: '01', label: 'Step one', title: 'Message us', text: 'Reach us on Messenger, by phone or by email with your business details.' },
+      { n: '02', label: 'Step two', title: 'Choose a package', text: 'Pick the listing package that fits your business.' },
+      { n: '03', label: 'Step three', title: 'Go live', text: 'We set up your page for you, so customers in your town can find you.' },
+      { n: '04', label: 'Then', title: 'Customers reach you directly', text: 'People search by place and category, then call or message your business.' },
+    ],
+    // Text inside the small illustrations of the How it works cards
+    howArt: {
+      chatChannel: 'Messenger',
+      chatOut: "Hi! I'd like to list my business.",
+      chatIn: "Sure — send us your business name and town, and we'll set up your page for you.",
+      live: 'Live',
+      call: 'Call',
+      message: 'Message',
+      flowSearch: 'Search',
+      flowFind: 'Find you',
+      flowContact: 'Call or message',
+    },
+    ctaKicker: 'List your business',
+    ctaBubble: 'Get found in your town',
     ctaTitle: 'Want your business listed?',
     ctaText: 'Get found by customers searching in your town. Message us, choose a package, and we set up your page for you.',
     ctaButton: 'See how it works',
@@ -92,26 +146,24 @@ export default {
   directory: {
     title: 'Business directory',
     intro: 'Search and filter local businesses across the Philippines.',
-    filters: 'Filters',
-    keyword: 'Keyword',
-    region: 'Region',
-    province: 'Province',
-    cityMunicipality: 'City / Municipality',
-    category: 'Category',
+    searchLabel: 'Search the directory',
+    resultsTitle: 'Results',
     sort: 'Sort by',
     sortRelevance: 'Best match',
     sortName: 'Name (A–Z)',
     sortNewest: 'Newest',
-    anyRegion: 'All regions',
-    anyProvince: 'All provinces',
-    anyCity: 'All cities and towns',
     anyCategory: 'All categories',
-    chooseProvinceFirst: 'Choose a province first',
-    apply: 'Show results',
+    activeFilters: 'Active filters',
+    queryChip: '“{q}”',
+    removeFilter: 'Remove filter: {label}',
+    placeNotFound: 'We could not find “{place}”. Choose a place from the list.',
     showing: 'Showing {shown} of {total} businesses',
     showingOne: 'Showing 1 business',
     emptyTitle: 'No businesses found',
     emptyText: 'Try a different keyword, a nearby town, or clear the filters.',
+    emptyAll: 'No businesses are listed yet. Please check back soon.',
+    searchEverywhere: 'Search “{q}” everywhere',
+    tryPopular: 'Popular searches',
     emptyOwner: 'Own a business here? Be the first to be listed.',
   },
 
@@ -127,6 +179,25 @@ export default {
     categoriesTitle: 'Categories',
     emptyTitle: 'No listings here yet',
     emptyText: 'There are no businesses listed in this place yet.',
+    // The small label above the page title
+    kindProvince: 'Province · {region}',
+    kindRegion: 'Region',
+    kindCity: 'City in {area}',
+    kindMunicipality: 'Municipality in {area}',
+    // The line under the page title
+    leadArea: 'Shops, food, services and more across {area}: contact details, opening hours and directions.',
+    leadCity: 'Shops, food, services and more in {city}: contact details, opening hours and directions.',
+    leadCategory: 'See contact details, opening hours and directions, then reach the business directly.',
+    browseLabel: 'Browse {place}',
+    allIn: 'All of {place}',
+    allCategories: 'All categories',
+    resultsTitle: 'Listings',
+    emptyTextCategory: 'Nothing is listed under {category} in {place} yet.',
+    emptyOwner: 'Own a business here? Be the first to be listed.',
+    emptyBack: 'See all of {place}',
+    emptyDirectory: 'Browse the directory',
+    ownerTitle: 'Own a business in {place}?',
+    ownerText: 'Message us, choose a package, and we set up your page for you.',
   },
 
   business: {
@@ -163,23 +234,50 @@ export default {
     days: { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' },
     daysShort: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
     tomorrow: 'tomorrow',
+    moreContact: 'More ways to contact',
+    quickContact: 'Quick contact',
+    openInMaps: 'Open in Maps',
+    newTab: '(opens in a new tab)',
+    noPhotos: 'No photos yet',
+    coverLabel: 'No photos yet. {category} artwork shown instead.',
+    hoursCaption: 'Opening hours, Monday to Sunday',
+    sideLabel: 'Opening hours and owner information',
+    sideLabelNoHours: 'Owner information',
+    ownerTitle: 'Own this business?',
+    ownerText: 'Message {brand} to update this page.',
+    ownerLink: 'Message us',
+    relatedEyebrow: 'Keep exploring',
+    relatedTitle: 'More to explore',
+    relatedLink: 'Browse the directory',
   },
 
   packages: {
+    eyebrow: 'For business owners',
     title: 'Packages and pricing',
     intro: 'Simple yearly packages. No owner account needed: we set up and update your listing for you.',
     photos: 'Up to {count} photos',
     photo: '1 photo',
-    free: 'Free',
-    popular: 'Most popular',
+    // Label of the package marked "highlighted" in the admin. Keep it a recommendation, not a statistic.
+    highlight: 'Recommended',
     cta: 'Message us to get listed',
+    ctaContext: '({name} package)',
     note: 'Prices are in Philippine pesos (₱). Payment: {methods}.',
+    emptyTitle: 'Packages coming soon',
     empty: 'Packages will be posted soon. Message us for details.',
+    emptyCta: 'Message us',
+    helpTitle: 'Not sure which package fits?',
+    helpText: 'Message us. We help you choose and set up your page for you.',
+    helpLink: 'See how it works',
   },
 
   contact: {
+    eyebrow: 'For business owners',
     title: 'How it works',
     intro: 'Business owners do not need to sign up. Just message us and we handle the rest.',
+    chosen: 'You picked the {name} package. Mention it when you message us.',
+    newTab: '(opens in a new tab)',
+    packagesLink: 'See packages and pricing',
+    faqLink: 'Read the FAQ',
     stepsTitle: 'Get listed in 5 easy steps',
     steps: [
       { title: 'Message us', text: 'Send a message on Messenger, call, or email.' },
@@ -201,6 +299,9 @@ export default {
 
   footer: {
     contactTitle: 'Contact',
+    messenger: 'Messenger',
+    facebook: 'Facebook',
+    backToTop: 'Back to top',
     linksTitle: 'KapitBiz',
     rights: '© {year} {brand}. All rights reserved.',
     terms: 'Terms',
@@ -208,16 +309,24 @@ export default {
   },
 
   notFound: {
+    eyebrow: 'Error 404',
     title: 'Page not found',
-    text: 'The page you are looking for does not exist.',
-    home: 'Go to the homepage',
+    text: 'The link may be old or mistyped. Search for a business, or pick a page below.',
+    searchLabel: 'Search businesses',
+    searchPlaceholder: 'e.g. lechon, resort',
+    linksTitle: 'Or go to',
   },
 
   // ----- Long pages. Simple HTML. Review these with a lawyer before launch. -----
   pages: {
     about: {
+      eyebrow: 'About us',
       title: 'About {brand}',
       description: '{brand} helps customers find local businesses across the Philippines.',
+      lead: '{brand} helps customers find local businesses across the Philippines.',
+      ownerTitle: 'Own a business?',
+      ownerText: 'Get listed so customers in your town can find you.',
+      ownerLink: 'See how it works',
       html: `
         <p><strong>{brand}</strong> is a directory of local businesses across the Philippines, from big cities to small municipalities.</p>
         <p>Customers can search by province, city or town and category, then call, message or visit with one tap. Every listing is added and checked by our team, so the details stay accurate.</p>
@@ -226,8 +335,13 @@ export default {
         <p>Business owners do not need to create an account. Message us, choose a package, and we set up your page. See <a href="/contact">How it works</a> and <a href="/packages">Packages</a>.</p>`,
     },
     faq: {
+      eyebrow: 'Help',
       title: 'Frequently asked questions',
       description: 'Answers to common questions about {brand} for customers and business owners.',
+      lead: 'Answers to common questions about {brand} for customers and business owners.',
+      moreTitle: 'Still have a question?',
+      moreText: 'Message us and we will help.',
+      moreLink: 'Contact us',
       items: [
         { q: 'Is {brand} free for customers?', a: 'Yes. Searching and contacting businesses is free.' },
         { q: 'How do I get my business listed?', a: 'Message us on Messenger, call or email. We agree on a package, you pay, send your details and photos, and we publish your page. See <a href="/contact">How it works</a>.' },
@@ -240,8 +354,10 @@ export default {
       ],
     },
     terms: {
+      eyebrow: 'Legal',
       title: 'Terms of Use',
       description: 'Terms of use of {brand}.',
+      lead: 'The rules for using {brand} and for paid listings.',
       html: `
         <p class="notice"><strong>PLACEHOLDER — not legal advice.</strong> Replace this text with terms reviewed by a lawyer before you launch.</p>
         <p>Last updated: [DATE]</p>
@@ -261,8 +377,10 @@ export default {
         <p>Questions: {email}.</p>`,
     },
     privacy: {
+      eyebrow: 'Legal',
       title: 'Privacy Policy',
       description: 'How {brand} handles personal information.',
+      lead: 'What we collect, how we use it, and your rights under the Data Privacy Act.',
       html: `
         <p class="notice"><strong>PLACEHOLDER — not legal advice.</strong> Review this with a lawyer and the National Privacy Commission (NPC) guidance before launch. The Philippine Data Privacy Act of 2012 (Republic Act No. 10173) applies to how you collect, publish and keep personal information.</p>
         <p>Last updated: [DATE]</p>

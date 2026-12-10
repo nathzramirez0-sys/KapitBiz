@@ -4,6 +4,8 @@
 !.env.example
 *.local
 *.local.*
+# ...but the local database security tests are not secrets and belong in the repo
+!tests/rls.local.test.mjs
 config.local.js
 .dev.vars
 .dev.vars.*

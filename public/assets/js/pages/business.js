@@ -1,75 +1,142 @@
+// Business page (/b/<slug>): dark header with the contact actions, then the details on a light
+// page (about, services, address, opening hours, owner note) and "More to explore".
+// Everything shown comes from get_business(); a section is left out when its data is missing.
+// Every database value goes through html`` (escaped); links from the database go through
+// safeUrl() or the format.js helpers (tel:, m.me, wa.me, mailto:, Google Maps).
 import { html, mount, safeUrl } from '../lib/html.js';
 import { rpc, photoUrl } from '../lib/api.js';
 import { setPage, absoluteUrl } from '../lib/seo.js';
 import { t } from '../i18n/index.js';
 import { telHref, whatsappHref, messengerHref, mailHref, mapHref } from '../lib/format.js';
-import { DAYS, rangesFor, formatRanges, formatTime, openStatus, hasHours, manilaNow } from '../lib/hours.js';
+import { DAYS, rangesFor, formatRanges, hasHours, manilaNow } from '../lib/hours.js';
 import { businessTitle, businessDescription, businessJsonLd, areaName } from '../lib/business-seo.js';
-import { breadcrumb, errorState, loading, emptyState } from '../components/layout.js';
+import { breadcrumb, errorState, loading, emptyState, setChrome } from '../components/layout.js';
+import { statusPill, rowCard, directoryRowCard } from '../components/card.js';
+import { categoryLook } from '../components/categories.js';
 import { config } from '../config.js';
 import { icon } from '../components/icons.js';
 
-function statusBadge(hours) {
-  const s = openStatus(hours, new Date(), config.site.timeZone);
-  if (s.state === 'unknown') return '';
-  if (s.state === 'open') {
-    const detail = s.allDay ? t('business.open24') : t('business.closesAt', { time: formatTime(s.closes) });
-    return html`<span class="status status-open"><span class="dot" aria-hidden="true"></span><strong>${t('business.openNow')}</strong><span class="status-detail">${detail}</span></span>`;
-  }
-  let detail = '';
-  if (s.opens !== null) {
-    detail = s.inDays === 0 ? t('business.opensAt', { time: formatTime(s.opens) })
-      : t('business.opensDayAt', { day: s.inDays === 1 ? t('business.tomorrow') : t(`business.daysShort.${s.dayKey}`), time: formatTime(s.opens) });
-  }
-  return html`<span class="status status-closed"><span class="dot" aria-hidden="true"></span><strong>${t('business.closedNow')}</strong>${detail ? html`<span class="status-detail">${detail}</span>` : ''}</span>`;
-}
+const RELATED_MAX = 5;
 
-function hoursTable(hours) {
+const panelHead = (id, iconName, title, extra = '') => html`
+  <div class="panel__head">
+    <span class="panel__icon" aria-hidden="true">${icon(iconName)}</span>
+    <h2 class="panel__title" id="${id}">${title}</h2>
+    ${extra}
+  </div>`;
+
+/** Opening hours, Monday to Sunday, today marked. Ranges never break inside (.hours__range). */
+function hoursPanel(hours) {
   const today = DAYS[manilaNow(new Date(), config.site.timeZone).dayIndex];
-  return html`<table class="hours-table">
-    <caption class="sr-only">${t('business.hoursTitle')}</caption>
-    <tbody>${DAYS.map((d) => {
-      const ranges = rangesFor(hours, d);
-      return html`<tr class="${d === today ? 'is-today' : ''}">
-        <th scope="row">${t(`business.days.${d}`)}${d === today ? html` <span class="today-tag">${t('business.today')}</span>` : ''}</th>
-        <td>${ranges.length ? formatRanges(ranges).map((r) => (r === '24h' ? t('business.open24') : r)).join(', ') : t('business.closed')}</td>
-      </tr>`;
-    })}</tbody></table>
-    ${hours.note ? html`<p class="muted small">${hours.note}</p>` : ''}
-    <p class="muted small">${t('business.hoursNote')}</p>`;
+  return html`
+    <section class="panel" aria-labelledby="hours-title">
+      ${panelHead('hours-title', 'clock', t('business.hoursTitle'), statusPill(hours))}
+      <table class="hours">
+        <caption class="sr-only">${t('business.hoursCaption')}</caption>
+        <tbody>${DAYS.map((d) => {
+          const ranges = formatRanges(rangesFor(hours, d)).map((r) => (r === '24h' ? t('business.open24') : r));
+          const isToday = d === today;
+          return html`<tr${isToday ? html` class="is-today" aria-current="date"` : ''}>
+            <th scope="row">${t(`business.days.${d}`)}${isToday ? html`<span class="today">${t('business.today')}</span>` : ''}</th>
+            <td>${ranges.length
+              ? ranges.map((r) => html`<span class="hours__range">${r}</span>`)
+              : html`<span class="hours__range hours__closed">${t('business.closed')}</span>`}</td>
+          </tr>`;
+        })}</tbody>
+      </table>
+      ${hours.note ? html`<p class="note note--owner">${icon('info')}<span>${hours.note}</span></p>` : ''}
+      <p class="note">${icon('globe')}<span>${t('business.hoursNote')}</span></p>
+    </section>`;
 }
 
-function actionButton(href, label, iconName, { external = false, cls = '' } = {}) {
-  if (!href) return '';
-  return html`<a class="action ${cls}" href="${href}" ${external ? html`target="_blank" rel="noopener nofollow"` : ''}>
-    <span class="action-icon">${icon(iconName)}</span><span>${label}</span></a>`;
+/** Photos, swipeable at every width. Each opens the full-size image in a new tab. */
+function gallery(photos) {
+  return html`
+    <div class="biz-gallery">
+      <div class="gallery" role="region" aria-label="${t('business.photosTitle')}">
+        ${photos.map((p, i) => html`<a class="gallery-item" href="${p.url}" target="_blank" rel="noopener">
+          <img src="${p.url}" alt="${p.alt || t('a11y.photoNumber', { n: i + 1, total: photos.length })}"
+            ${i === 0 ? html`fetchpriority="high"` : html`loading="lazy"`} decoding="async"
+            width="${p.width || 1200}" height="${p.height || 800}"></a>`)}
+      </div>
+      ${photos.length > 1 ? html`<p class="gallery-hint">${icon('image')}${t('business.swipeHint', { count: photos.length })}</p>` : ''}
+    </div>`;
+}
+
+/** No photos yet (desktop only): frosted category artwork and empty photo slots. */
+function noPhotoCover(look, categoryName) {
+  return html`
+    <div class="biz-cover cover cover--frosted ${look.tone}" role="img" aria-label="${t('business.coverLabel', { category: categoryName })}">
+      <span class="cover__rings"></span>
+      ${icon(look.icon, 'cover__ghost')}
+      <span class="cover__glass">${icon(look.icon)}</span>
+      <span class="badge badge--glass biz-cover__note">${icon('image')}${t('business.noPhotos')}</span>
+      <span class="biz-cover__slots" aria-hidden="true"><span>${icon('image')}</span><span>${icon('image')}</span><span>${icon('image')}</span></span>
+    </div>`;
+}
+
+const act = (href, label, iconName, external = true) => (href ? html`<li><a class="act" href="${href}"${external
+  ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(iconName)}<span class="act__label">${label}</span></a></li>` : '');
+
+/** "More to explore": same province (or region, e.g. Metro Manila) first, then same category. */
+async function loadRelated(b, signal) {
+  const section = document.getElementById('biz-related');
+  if (!section) return;
+  const near = b.province?.id ? { p_province_id: b.province.id } : b.region?.id ? { p_region_id: b.region.id } : null;
+  const calls = [
+    near ? rpc('search_businesses', { ...near, p_limit: 12 }, { signal }) : Promise.resolve([]),
+    b.category?.id ? rpc('search_businesses', { p_category_id: b.category.id, p_limit: 12 }, { signal }) : Promise.resolve([]),
+  ];
+  const [nearRes, catRes] = await Promise.allSettled(calls);
+  if (signal.aborted) return;
+  const nearList = nearRes.status === 'fulfilled' ? nearRes.value : [];
+  const catList = catRes.status === 'fulfilled' ? catRes.value : [];
+  // Nearby listings of the same category first; the sort is stable, so the database order stays.
+  const sameCat = (x) => (x.category_slug === b.category?.slug ? 0 : 1);
+  const seen = new Set([b.id]);
+  const list = [...[...nearList].sort((x, y) => sameCat(x) - sameCat(y)), ...catList]
+    .filter((x) => x && x.slug && !seen.has(x.id) && seen.add(x.id))
+    .slice(0, RELATED_MAX);
+  if (!list.length) return; // the section stays hidden
+  mount(section.querySelector('.related-list'), html`
+    ${list.map((x) => html`<li>${rowCard(x)}</li>`)}
+    <li>${directoryRowCard(t('home.moreAllTitle'), t('home.moreAllText'))}</li>`);
+  section.hidden = false;
 }
 
 export async function businessPage({ params, signal }) {
   const main = document.getElementById('main');
-  mount(main, html`<div class="container page">${loading()}</div>`);
+  // Loading: the dark header shell, so the page does not flash light then dark
+  mount(main, html`<section class="biz-hero biz-hero--loading">
+    <div class="mesh" aria-hidden="true"></div><div class="gridlines" aria-hidden="true"></div>
+    <div class="container">${loading()}</div></section>`);
   let b;
   try {
     b = await rpc('get_business', { p_slug: params.slug }, { signal });
   } catch (err) {
     if (signal.aborted) return;
     console.error(err);
-    mount(main, html`<div class="container page">${errorState('biz-retry')}</div>`);
+    setChrome({ tabbar: true });
+    setPage({ title: t('common.errorTitle'), noindex: true });
+    mount(main, html`<div class="container page">${errorState('biz-retry', { level: 1 })}</div>`);
     main.querySelector('#biz-retry').addEventListener('click', () => businessPage({ params, signal }));
     return;
   }
   if (signal.aborted) return;
   if (!b) {
+    setChrome({ tabbar: true });
     setPage({ title: t('business.notFoundTitle'), noindex: true });
     mount(main, html`<div class="container page">${emptyState(t('business.notFoundTitle'), t('business.notFoundText'),
-      html`<p><a class="btn" href="/directory">${t('common.backToDirectory')}</a></p>`)}</div>`);
+      html`<p><a class="btn" href="/directory">${t('common.backToDirectory')}</a></p>`, { level: 1, iconName: 'search-x' })}</div>`);
     return;
   }
 
   const path = `/b/${b.slug}`;
   const area = areaName(b);
   const areaSlug = b.location.area_slug;
-  const photos = (b.photos || []).map((p) => ({ ...p, url: photoUrl(p.path), thumbUrl: photoUrl(p.thumb || p.path) })).filter((p) => p.url);
+  const place = [b.location.name, area].filter(Boolean).join(', ');
+  const look = categoryLook(b.category);
+  const photos = (b.photos || []).map((p) => ({ ...p, url: photoUrl(p.path) })).filter((p) => p.url);
   setPage({
     title: businessTitle(b), fullTitle: true, description: businessDescription(b), path,
     image: photos[0]?.url, type: 'business.business',
@@ -78,88 +145,141 @@ export async function businessPage({ params, signal }) {
 
   const website = safeUrl(b.website_url);
   const facebook = safeUrl(b.facebook_url);
-  const showHours = hasHours(b.hours);
   const tel = telHref(b.phone);
-  const chat = messengerHref(b.messenger) || whatsappHref(b.whatsapp);
-  const chatLabel = messengerHref(b.messenger) ? t('business.messenger') : t('business.whatsapp');
+  const messenger = messengerHref(b.messenger);
+  const whatsapp = whatsappHref(b.whatsapp);
+  const chat = messenger || whatsapp;
+  const chatLabel = messenger ? t('business.messenger') : t('business.whatsapp');
+  const chatIcon = messenger ? 'message-circle' : 'message-square';
+  const email = mailHref(b.email);
+  const map = mapHref(b);
+  const showHours = hasHours(b.hours);
+  const hasAddress = !!b.address || (b.latitude != null && b.longitude != null);
+
+  // Call and chat: the first one present gets the mango colour
+  const mainActions = [
+    tel && { href: tel, label: t('business.call'), icon: 'phone', external: false },
+    chat && { href: chat, label: chatLabel, icon: chatIcon, external: true },
+  ].filter(Boolean);
+  const mainButton = (a, i) => html`<a class="btn ${i === 0 ? 'btn--primary' : 'btn--glass'} btn--lg" href="${a.href}"${a.external
+    ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(a.icon)}${a.label}</a>`;
+
+  // Phones: the Call/chat dock replaces the tab bar; with neither, the tab bar comes back
+  setChrome(mainActions.length ? { dock: true } : { tabbar: true });
 
   mount(main, html`
-    <article class="container page business${tel || chat ? ' has-mobile-cta' : ''}">
-      ${breadcrumb([
-        { label: t('nav.home'), href: '/' },
-        { label: area, href: `/${areaSlug}` },
-        { label: b.location.name, href: `/${areaSlug}/${b.location.slug}` },
-        { label: b.category.name, href: `/${areaSlug}/${b.location.slug}/${b.category.slug}` },
-        { label: b.name },
-      ])}
-      ${b.is_sample ? html`<p class="notice">${t('business.sampleNote')}</p>` : ''}
-
-      ${photos.length ? html`
-        <div class="gallery" tabindex="0" role="region" aria-label="${t('business.photosTitle')}">
-          ${photos.map((p, i) => html`<a class="gallery-item" href="${p.url}" target="_blank" rel="noopener">
-            <img src="${p.url}" alt="${p.alt || t('a11y.photoNumber', { n: i + 1, total: photos.length })}"
-              ${i === 0 ? html`fetchpriority="high"` : html`loading="lazy"`} decoding="async"
-              width="${p.width || 1200}" height="${p.height || 800}"></a>`)}
+    <section class="biz-hero" aria-labelledby="biz-title">
+      <div class="mesh" aria-hidden="true"></div>
+      <div class="gridlines" aria-hidden="true"></div>
+      <div class="container">
+        ${breadcrumb([
+          { label: t('nav.home'), href: '/' },
+          { label: area, href: `/${areaSlug}` },
+          { label: b.location.name, href: `/${areaSlug}/${b.location.slug}` },
+          { label: b.category.name, href: `/${areaSlug}/${b.location.slug}/${b.category.slug}` },
+          { label: b.name },
+        ])}
+        <div class="biz-hero__grid">
+          <div class="biz-id">
+            <div class="biz-id__badges">
+              <span class="badge badge--category">${icon(look.icon)}${b.category.name}</span>
+              ${b.is_featured ? html`<span class="badge badge--featured">${icon('sparkles')}${t('common.featured')}</span>` : ''}
+              ${b.is_sample ? html`<span class="badge badge--glass">${icon('info')}${t('common.sample')}</span>` : ''}
+            </div>
+            <h1 class="biz-title" id="biz-title">${b.name}</h1>
+            <div class="biz-meta">
+              ${place ? html`<span class="biz-meta__loc">${icon('map-pin')}${place}</span>` : ''}
+              ${showHours ? statusPill(b.hours, { glass: true, large: true, detail: true }) : ''}
+            </div>
+            <div class="actions" role="group" aria-label="${t('business.contactTitle')}">
+              ${mainActions.length ? html`<div class="actions__main">${mainActions.map(mainButton)}</div>` : ''}
+              <ul class="list-reset actions__more" aria-label="${t('business.moreContact')}">
+                ${messenger ? act(whatsapp, t('business.whatsapp'), 'message-square') : ''}
+                ${act(facebook, t('business.facebook'), 'facebook')}
+                ${act(website, t('business.website'), 'globe')}
+                ${act(email, t('business.email'), 'mail', false)}
+                ${act(map, t('business.map'), 'navigation')}
+                <li><button class="act" type="button" id="share-btn">${icon('share-2')}<span class="act__label">${t('business.share')}</span></button></li>
+              </ul>
+              <p class="sr-only" role="status" id="share-status"></p>
+            </div>
+          </div>
+          ${photos.length ? gallery(photos) : noPhotoCover(look, b.category.name)}
         </div>
-        ${photos.length > 1 ? html`<p class="muted small gallery-hint">${t('business.swipeHint', { count: photos.length })}</p>` : ''}` : ''}
-
-      <header class="business-head">
-        <span class="biz-avatar" aria-hidden="true">${b.category.icon || '🏪'}</span>
-        <div class="biz-head-text">
-          <p class="business-category"><a href="/${areaSlug}/${b.location.slug}/${b.category.slug}">${b.category.name}</a>
-            ${b.is_featured ? html`<span class="badge badge-featured">${icon('star')}${t('common.featured')}</span>` : ''}</p>
-          <h1>${b.name}</h1>
-          <p class="business-place">${icon('pin')}<span><a href="/${areaSlug}/${b.location.slug}">${b.location.name}</a>, <a href="/${areaSlug}">${area}</a></span></p>
-          ${showHours ? html`<p class="business-status">${statusBadge(b.hours)}</p>` : ''}
-        </div>
-      </header>
-
-      <div class="actions" role="group" aria-label="${t('business.contactTitle')}">
-        ${actionButton(tel, t('business.call'), 'phone', { cls: 'action-primary' })}
-        ${actionButton(messengerHref(b.messenger), t('business.messenger'), 'message', { external: true })}
-        ${actionButton(whatsappHref(b.whatsapp), t('business.whatsapp'), 'chat', { external: true })}
-        ${actionButton(facebook, t('business.facebook'), 'facebook', { external: true })}
-        ${actionButton(website, t('business.website'), 'globe', { external: true })}
-        ${actionButton(mailHref(b.email), t('business.email'), 'mail')}
-        ${actionButton(mapHref(b), t('business.map'), 'directions', { external: true })}
-        <button class="action" type="button" id="share-btn"><span class="action-icon">${icon('share')}</span><span>${t('business.share')}</span></button>
       </div>
+    </section>
 
-      <div class="business-grid">
-        <div>
-          ${b.short_description || b.description ? html`<section class="panel">
-            <h2>${icon('info')}${t('business.aboutTitle')}</h2>
-            ${b.short_description ? html`<p class="lead">${b.short_description}</p>` : ''}
-            ${b.description ? html`<p class="prewrap">${b.description}</p>` : ''}
-          </section>` : ''}
-          ${b.tags?.length ? html`<section class="panel">
-            <h2>${icon('tag')}${t('business.servicesTitle')}</h2>
-            <ul class="chip-list">${b.tags.map((tag) => html`<li><a class="chip" href="/directory?q=${encodeURIComponent(tag)}">${tag}</a></li>`)}</ul>
-          </section>` : ''}
+    <div class="biz-body">
+      <div class="container">
+        ${b.is_sample ? html`<p class="notice biz-notice">${t('business.sampleNote')}</p>` : ''}
+        <div class="biz-layout">
+          <div class="stack">
+            ${b.short_description || b.description ? html`<section class="panel" aria-labelledby="about-title">
+              ${panelHead('about-title', 'info', t('business.aboutTitle'))}
+              ${b.short_description ? html`<p class="lead">${b.short_description}</p>` : ''}
+              ${b.description ? html`<p class="body-text">${b.description}</p>` : ''}
+            </section>` : ''}
+            ${b.tags?.length ? html`<section class="panel" aria-labelledby="tags-title">
+              ${panelHead('tags-title', 'tag', t('business.servicesTitle'))}
+              <ul class="list-reset tags">${b.tags.map((tag) => html`<li><a class="tag" href="/directory?q=${encodeURIComponent(tag)}">${icon('check')}${tag}</a></li>`)}</ul>
+            </section>` : ''}
+            ${hasAddress ? html`<section class="panel" id="address" aria-labelledby="addr-title">
+              ${panelHead('addr-title', 'map-pin', t('business.addressTitle'))}
+              <div class="addr">
+                <div class="map-art" aria-hidden="true"><span class="map-art__pin">${icon('map-pin')}</span></div>
+                <div class="addr__info">
+                  <address class="addr__lines">
+                    ${b.address ? html`<strong>${b.address}</strong><span>${place}</span>` : html`<strong>${place}</strong>`}
+                  </address>
+                  <a class="btn" href="${map}" target="_blank" rel="noopener nofollow">${icon('navigation')}${t('business.openInMaps')}${icon('arrow-up-right')}<span class="sr-only"> ${t('business.newTab')}</span></a>
+                </div>
+              </div>
+            </section>` : ''}
+          </div>
+          <aside class="stack biz-side" aria-label="${showHours ? t('business.sideLabel') : t('business.sideLabelNoHours')}">
+            ${showHours ? hoursPanel(b.hours) : ''}
+            <div class="panel owner">
+              <span class="squircle squircle--md tone-brand" aria-hidden="true">${icon('store')}</span>
+              <p class="owner__text"><strong>${t('business.ownerTitle')}</strong>${t('business.ownerText')}</p>
+              <a class="link-arrow" href="/contact">${t('business.ownerLink')}${icon('arrow-right')}</a>
+            </div>
+          </aside>
         </div>
-        <aside>
-          <section class="panel">
-            <h2>${icon('pin')}${t('business.addressTitle')}</h2>
-            <p>${b.address ? html`${b.address}<br>` : ''}${b.location.name}, ${area}</p>
-            <p><a class="text-link" href="${mapHref(b)}" target="_blank" rel="noopener">${icon('directions')}${t('business.map')}</a></p>
-          </section>
-          ${showHours ? html`<section class="panel"><h2>${icon('clock')}${t('business.hoursTitle')}</h2>${hoursTable(b.hours)}</section>` : ''}
-          <p class="muted small">${t('business.ownerNote')} <a href="/contact">${t('nav.howItWorks')}</a></p>
-        </aside>
       </div>
-      ${tel || chat ? html`<div class="mobile-cta" role="group" aria-label="${t('business.contactTitle')}">
-        ${tel ? html`<a class="btn btn-primary" href="${tel}">${icon('phone')}${t('business.call')}</a>` : ''}
-        ${chat ? html`<a class="btn" href="${chat}" target="_blank" rel="noopener nofollow">${icon('message')}${chatLabel}</a>` : ''}
-      </div>` : ''}
-    </article>`);
+    </div>
 
-  main.querySelector('#share-btn').addEventListener('click', async (e) => {
+    <section class="section section--flush" id="biz-related" aria-labelledby="related-title" hidden>
+      <div class="container">
+        <div class="section-head">
+          <div class="section-head__main">
+            <p class="eyebrow">${t('business.relatedEyebrow')}</p>
+            <h2 class="section-title" id="related-title">${t('business.relatedTitle')}</h2>
+          </div>
+          <a class="link-arrow" href="/directory">${t('business.relatedLink')}${icon('arrow-right')}</a>
+        </div>
+        <ul class="list-reset row-grid related-list"></ul>
+      </div>
+    </section>
+
+    ${mainActions.length ? html`<div class="float-bar dock" role="region" aria-label="${t('business.quickContact')}">
+      ${mainActions.map(mainButton)}
+    </div>` : ''}`);
+
+  const shareBtn = main.querySelector('#share-btn');
+  shareBtn.addEventListener('click', async () => {
     const url = absoluteUrl(path);
-    const data = { title: b.name, text: businessDescription(b), url };
     try {
-      if (navigator.share) { await navigator.share(data); return; }
+      if (navigator.share) { await navigator.share({ title: b.name, text: businessDescription(b), url }); return; }
       await navigator.clipboard.writeText(url);
-      e.currentTarget.querySelector('span:last-child').textContent = t('business.copied');
-    } catch { /* user cancelled */ }
+      shareBtn.querySelector('.act__label').textContent = t('business.copied');
+      main.querySelector('#share-status').textContent = t('business.copied');
+    } catch { /* cancelled, or the browser blocked it */ }
   });
+
+  // Keyboard users: a focused photo that is only peeking in scrolls fully into view
+  main.querySelector('.gallery')?.addEventListener('focusin', (e) => {
+    e.target.closest('.gallery-item')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+
+  loadRelated(b, signal).catch((err) => { if (!signal.aborted) console.error(err); });
 }

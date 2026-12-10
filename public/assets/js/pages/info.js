@@ -1,112 +1,218 @@
-// Packages, How it works / Contact, About, FAQ, Terms, Privacy
+// Packages, How it works / Contact, About, FAQ, Terms, Privacy.
+// Every page opens with the same light page header (eyebrow + h1 + lead). Plans and prices
+// come only from the packages table; nothing here invents a price, plan or claim.
 import { html, raw, mount } from '../lib/html.js';
 import { getPackages } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t, tHtml, format } from '../i18n/index.js';
 import { peso, telHref, mailHref, messengerHref, whatsappHref } from '../lib/format.js';
 import { config } from '../config.js';
-import { loading, errorState } from '../components/layout.js';
+import { loading, errorState, emptyState } from '../components/layout.js';
+import { icon } from '../components/icons.js';
 
 const main = () => document.getElementById('main');
 
-export async function packagesPage({ signal }) {
-  setPage({ title: t('packages.title'), description: t('packages.intro'), path: '/packages' });
-  mount(main(), html`<div class="container page">
-    <h1>${t('packages.title')}</h1>
-    <p class="muted">${t('packages.intro')}</p>
-    <div id="pkg">${loading()}</div>
-    <p class="muted small">${t('packages.note', { methods: config.contact.paymentMethods })}</p>
-  </div>`);
-  const box = main().querySelector('#pkg');
+/** Light page header shared by the info pages (and the 404 page). */
+export function pageHead({ eyebrow, title, lead, narrow = false }) {
+  return html`<div class="info-head">
+    <div class="container${narrow ? ' narrow' : ''}">
+      ${eyebrow ? html`<p class="eyebrow">${eyebrow}</p>` : ''}
+      <h1 class="info-head__title">${title}</h1>
+      ${lead ? html`<p class="info-head__lead">${lead}</p>` : ''}
+    </div>
+  </div>`;
+}
+
+/** Panel heading with an icon tile (same pattern as the business page panels). */
+const panelHead = (id, iconName, title) => html`
+  <div class="panel__head">
+    <span class="panel__icon" aria-hidden="true">${icon(iconName)}</span>
+    <h2 class="panel__title" id="${id}">${title}</h2>
+  </div>`;
+
+/** Check list (plan features, what to prepare). */
+const checkList = (items, cls = '') => html`<ul class="list-reset info-checks${cls ? ` ${cls}` : ''}">
+  ${items.map((text) => html`<li><span class="info-checks__icon" aria-hidden="true">${icon('check')}</span><span>${text}</span></li>`)}
+</ul>`;
+
+/** "Own a business? / Still have a question?" note at the end of a page. */
+const endNote = ({ iconName, tone = 'tone-brand', title, text, href, link }) => html`
+  <div class="panel owner info-end">
+    <span class="squircle squircle--md ${tone}" aria-hidden="true">${icon(iconName)}</span>
+    <p class="owner__text"><strong>${title}</strong>${text}</p>
+    <a class="link-arrow" href="${href}">${link}${icon('arrow-right')}</a>
+  </div>`;
+
+const newTab = () => html`<span class="sr-only"> ${t('contact.newTab')}</span>`;
+
+// ---------------------------------------------------------------------------
+// Packages
+// ---------------------------------------------------------------------------
+
+// The Featured package (allows_featured in the packages table) shows the same sparkles as the
+// Featured badge. The 'featured' code is only a fallback for a row without that column.
+const isFeaturedPlan = (p) => (p.allows_featured == null ? p.code === 'featured' : p.allows_featured === true);
+
+function planCard(p) {
+  const price = Number(p.price_php) || 0;
+  const featured = isFeaturedPlan(p);
+  const photos = Number(p.photo_limit) || 0;
+  const features = [
+    ...(Array.isArray(p.features) ? p.features : []),
+    photos > 0 && (photos === 1 ? t('packages.photo') : t('packages.photos', { count: photos })),
+  ].filter(Boolean);
+  return html`<li class="plan${p.is_highlighted ? ' plan--highlight' : ''}">
+    <div class="plan__top">
+      <span class="squircle squircle--sm ${featured ? 'plan__icon--featured' : 'tone-brand'}" aria-hidden="true">${icon(featured ? 'sparkles' : price ? 'package' : 'store')}</span>
+      <h2 class="plan__name">${p.name}</h2>
+      ${p.is_highlighted ? html`<span class="plan__flag">${icon('badge-check')}${t('packages.highlight')}</span>` : ''}
+    </div>
+    <p class="plan__price"><span class="plan__amount">${peso(price)}</span>${p.period_label ? html` <span class="plan__period">${p.period_label}</span>` : ''}</p>
+    ${p.description ? html`<p class="plan__desc">${p.description}</p>` : ''}
+    ${checkList(features, 'plan__features')}
+    <a class="btn btn--lg btn--block plan__cta${p.is_highlighted ? ' btn--primary' : ''}" href="/contact?package=${encodeURIComponent(p.code)}">${t('packages.cta')}<span class="sr-only"> ${t('packages.ctaContext', { name: p.name })}</span>${icon('arrow-right')}</a>
+  </li>`;
+}
+
+async function loadPlans(box, signal) {
+  mount(box, loading());
   try {
     const pkgs = await getPackages();
     if (signal.aborted) return;
-    if (!pkgs.length) { mount(box, html`<p>${t('packages.empty')}</p>`); return; }
-    mount(box, html`<div class="pricing-grid">${pkgs.map((p) => html`
-      <section class="price-card${p.is_highlighted ? ' price-card-highlight' : ''}" aria-labelledby="pkg-${p.code}">
-        ${p.is_highlighted ? html`<p class="badge badge-featured">${t('packages.popular')}</p>` : ''}
-        <h2 id="pkg-${p.code}">${p.name}</h2>
-        <p class="price">${Number(p.price_php) === 0 ? t('packages.free') : peso(p.price_php)}
-          ${Number(p.price_php) > 0 ? html`<span class="price-period">${p.period_label}</span>` : ''}</p>
-        ${p.description ? html`<p class="muted">${p.description}</p>` : ''}
-        <ul class="check-list">
-          ${(p.features || []).map((f) => html`<li>${f}</li>`)}
-          <li>${p.photo_limit === 1 ? t('packages.photo') : t('packages.photos', { count: p.photo_limit })}</li>
-        </ul>
-        <a class="btn ${p.is_highlighted ? 'btn-accent' : 'btn-primary'} btn-block" href="/contact?package=${encodeURIComponent(p.code)}">${t('packages.cta')}</a>
-      </section>`)}</div>`);
+    if (!pkgs.length) {
+      mount(box, emptyState(t('packages.emptyTitle'), t('packages.empty'),
+        html`<p><a class="btn btn--dark" href="/contact">${icon('message-circle')}${t('packages.emptyCta')}</a></p>`, { iconName: 'package' }));
+      return;
+    }
+    mount(box, html`<ul class="list-reset plans">${pkgs.map(planCard)}</ul>
+      <p class="info-note">${icon('info')}<span>${t('packages.note', { methods: config.contact.paymentMethods })}</span></p>`);
   } catch (err) {
     if (signal.aborted) return;
     console.error(err);
     mount(box, errorState('pkg-retry'));
-    box.querySelector('#pkg-retry').addEventListener('click', () => packagesPage({ signal }));
+    box.querySelector('#pkg-retry').addEventListener('click', () => loadPlans(box, signal));
   }
 }
 
-export function contactPage() {
+export async function packagesPage({ signal }) {
+  setPage({ title: t('packages.title'), description: t('packages.intro'), path: '/packages' });
+  mount(main(), html`
+    ${pageHead({ eyebrow: t('packages.eyebrow'), title: t('packages.title'), lead: t('packages.intro') })}
+    <div class="container page info-body">
+      <div id="pkg"></div>
+      ${endNote({ iconName: 'message-circle', tone: 'tone-messenger', title: t('packages.helpTitle'), text: t('packages.helpText'),
+        href: '/contact', link: t('packages.helpLink') })}
+    </div>`);
+  await loadPlans(main().querySelector('#pkg'), signal);
+}
+
+// ---------------------------------------------------------------------------
+// How it works (contact)
+// ---------------------------------------------------------------------------
+
+export async function contactPage({ query, signal } = {}) {
   const c = config.contact;
   setPage({ title: t('contact.title'), description: t('contact.intro'), path: '/contact' });
   const msg = messengerHref(c.messengerUsername);
   const tel = telHref(c.phone);
-  const mail = mailHref(c.email);
   const wa = whatsappHref(c.whatsapp);
+  const mail = mailHref(c.email);
   const steps = t('contact.steps');
-  mount(main(), html`<div class="container page narrow">
-    <h1>${t('contact.title')}</h1>
-    <p class="lead">${t('contact.intro')}</p>
+  const buttons = [
+    msg && html`<li><a class="btn btn--lg btn--primary" href="${msg}" target="_blank" rel="noopener">${icon('message-circle')}<span>${t('contact.messenger')}</span>${newTab()}</a></li>`,
+    tel && html`<li><a class="btn btn--lg" href="${tel}">${icon('phone')}<span>${t('contact.call', { phone: c.phone })}</span></a></li>`,
+    wa && html`<li><a class="btn btn--lg" href="${wa}" target="_blank" rel="noopener">${icon('message-square')}<span>${t('contact.whatsapp')}</span>${newTab()}</a></li>`,
+    mail && html`<li><a class="btn btn--lg" href="${mail}">${icon('mail')}<span>${t('contact.email', { email: c.email })}</span></a></li>`,
+  ].filter(Boolean);
 
-    <section class="panel" aria-labelledby="reach">
-      <h2 id="reach">${t('contact.reachTitle')}</h2>
-      <p class="muted">${t('contact.reachText', { hours: c.responseHours })}</p>
-      <div class="contact-buttons">
-        ${msg ? html`<a class="btn btn-primary btn-block" href="${msg}" target="_blank" rel="noopener">💬 ${t('contact.messenger')}</a>` : ''}
-        ${tel ? html`<a class="btn btn-ghost btn-block" href="${tel}">📞 ${t('contact.call', { phone: c.phone })}</a>` : ''}
-        ${wa ? html`<a class="btn btn-ghost btn-block" href="${wa}" target="_blank" rel="noopener">🟢 ${t('contact.whatsapp')}</a>` : ''}
-        ${mail ? html`<a class="btn btn-ghost btn-block" href="${mail}">✉️ ${t('contact.email', { email: c.email })}</a>` : ''}
-      </div>
-    </section>
+  mount(main(), html`
+    ${pageHead({ eyebrow: t('contact.eyebrow'), title: t('contact.title'), lead: t('contact.intro') })}
+    <div class="container page info-body info-how">
+      <section class="panel info-reach" aria-labelledby="reach">
+        ${panelHead('reach', 'message-circle', t('contact.reachTitle'))}
+        <p class="info-chosen" id="chosen" hidden></p>
+        ${c.responseHours ? html`<p class="info-reach__hours">${icon('clock')}<span>${t('contact.reachText', { hours: c.responseHours })}</span></p>` : ''}
+        ${buttons.length ? html`<ul class="list-reset info-reach__btns">${buttons}</ul>` : ''}
+      </section>
 
-    <section class="section" aria-labelledby="steps">
-      <h2 id="steps">${t('contact.stepsTitle')}</h2>
-      <ol class="steps">${steps.map((s) => html`<li><h3>${s.title}</h3><p>${format(s.text, { methods: c.paymentMethods })}</p></li>`)}</ol>
-    </section>
+      <section class="panel info-steps-panel" aria-labelledby="steps">
+        ${panelHead('steps', 'store', t('contact.stepsTitle'))}
+        <ol class="list-reset info-steps">${(Array.isArray(steps) ? steps : []).map((s, i) => html`
+          <li class="info-step">
+            <span class="info-step__n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+            <div class="info-step__body">
+              <h3 class="info-step__title">${s.title}</h3>
+              <p class="info-step__text">${format(s.text, { methods: c.paymentMethods })}</p>
+            </div>
+          </li>`)}</ol>
+        <p class="info-links">
+          <a class="link-arrow" href="/packages">${t('contact.packagesLink')}${icon('arrow-right')}</a>
+          <a class="link-arrow" href="/faq">${t('contact.faqLink')}${icon('arrow-right')}</a>
+        </p>
+      </section>
 
-    <section class="panel" aria-labelledby="prep">
-      <h2 id="prep">${t('contact.prepareTitle')}</h2>
-      <ul class="check-list">${t('contact.prepare').map((p) => html`<li>${p}</li>`)}</ul>
-      <p class="muted small">${t('contact.consentNote')}</p>
-    </section>
-  </div>`);
+      <section class="panel info-prep" aria-labelledby="prep">
+        ${panelHead('prep', 'badge-check', t('contact.prepareTitle'))}
+        ${checkList(t('contact.prepare'))}
+        <p class="note info-prep__note">${icon('info')}<span>${t('contact.consentNote')}</span></p>
+      </section>
+    </div>`);
+
+  // Came from a package card (/contact?package=basic): name the package, if it exists.
+  const code = query?.get('package');
+  if (!code) return;
+  try {
+    const pkg = (await getPackages()).find((p) => p.code === code);
+    const box = main().querySelector('#chosen');
+    if (signal?.aborted || !pkg || !box) return;
+    mount(box, html`${icon('package')}<span>${t('contact.chosen', { name: pkg.name })}</span>`);
+    box.hidden = false;
+  } catch { /* optional hint only */ }
 }
 
-function richPage(key, path) {
+// ---------------------------------------------------------------------------
+// About, Terms, Privacy (long text from the language file)
+// ---------------------------------------------------------------------------
+
+function richPage(key, path, extra = '') {
   setPage({ title: t(`pages.${key}.title`), description: t(`pages.${key}.description`), path });
-  mount(main(), html`<div class="container page narrow prose">
-    <h1>${t(`pages.${key}.title`)}</h1>
-    ${raw(tHtml(`pages.${key}.html`))}
-  </div>`);
+  mount(main(), html`
+    ${pageHead({ eyebrow: t(`pages.${key}.eyebrow`), title: t(`pages.${key}.title`), lead: t(`pages.${key}.lead`), narrow: true })}
+    <div class="container page narrow info-body">
+      <div class="info-doc prose">${raw(tHtml(`pages.${key}.html`))}</div>
+      ${extra}
+    </div>`);
 }
 
-export const aboutPage = () => richPage('about', '/about');
+export const aboutPage = () => richPage('about', '/about', endNote({
+  iconName: 'store', title: t('pages.about.ownerTitle'), text: t('pages.about.ownerText'), href: '/contact', link: t('pages.about.ownerLink'),
+}));
 export const termsPage = () => richPage('terms', '/terms');
 export const privacyPage = () => richPage('privacy', '/privacy');
 
+// ---------------------------------------------------------------------------
+// FAQ: details/summary accordion + FAQPage structured data
+// ---------------------------------------------------------------------------
+
 export function faqPage() {
-  setPage({ title: t('pages.faq.title'), description: t('pages.faq.description'), path: '/faq' });
   const items = t('pages.faq.items');
-  mount(main(), html`<div class="container page narrow">
-    <h1>${t('pages.faq.title')}</h1>
-    <div class="faq">${items.map((it) => html`<details class="faq-item">
-      <summary>${format(it.q)}</summary><div class="prose">${raw(format(it.a, {}, true))}</div></details>`)}</div>
-  </div>`);
-  // FAQ structured data
-  const ld = document.createElement('script');
-  ld.type = 'application/ld+json'; ld.id = 'ld-json';
-  document.getElementById('ld-json')?.remove();
-  ld.textContent = JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'FAQPage',
-    mainEntity: items.map((it) => ({ '@type': 'Question', name: format(it.q),
-      acceptedAnswer: { '@type': 'Answer', text: format(it.a).replace(/<[^>]+>/g, '') } })),
+  const list = Array.isArray(items) ? items : [];
+  setPage({
+    title: t('pages.faq.title'), description: t('pages.faq.description'), path: '/faq',
+    jsonLd: {
+      '@context': 'https://schema.org', '@type': 'FAQPage',
+      mainEntity: list.map((it) => ({ '@type': 'Question', name: format(it.q),
+        acceptedAnswer: { '@type': 'Answer', text: format(it.a).replace(/<[^>]+>/g, '') } })),
+    },
   });
-  document.head.appendChild(ld);
+  mount(main(), html`
+    ${pageHead({ eyebrow: t('pages.faq.eyebrow'), title: t('pages.faq.title'), lead: t('pages.faq.lead'), narrow: true })}
+    <div class="container page narrow info-body">
+      <div class="info-faq">${list.map((it) => html`<details class="info-faq__item">
+        <summary class="info-faq__q"><span class="info-faq__text">${format(it.q)}</span><span class="info-faq__marker" aria-hidden="true">${icon('plus')}</span></summary>
+        <div class="info-faq__a prose">${raw(format(it.a, {}, true))}</div>
+      </details>`)}</div>
+      ${endNote({ iconName: 'message-circle', tone: 'tone-messenger', title: t('pages.faq.moreTitle'), text: t('pages.faq.moreText'),
+        href: '/contact', link: t('pages.faq.moreLink') })}
+    </div>`);
 }

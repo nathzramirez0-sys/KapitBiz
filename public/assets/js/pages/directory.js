@@ -1,185 +1,308 @@
+// Business directory (/directory and /search).
+// Light page header with the search (what + where), the sticky category strip as the category
+// filter, then the results: count (aria-live), sort, removable filter chips, cards and "Load more".
+// Every filter lives in the URL (?q=, ?category=, ?city=, ?province=, ?region=, ?sort=), so any
+// view can be shared, and links from other pages (home, place pages, business tags) keep working.
 import { html, mount } from '../lib/html.js';
-import { getCategories, getRegions, getProvinces, getCities, select } from '../lib/api.js';
+import { rpc, select, getCategories, getRegions, getProvinces } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { setQuery } from '../lib/router.js';
 import { t } from '../i18n/index.js';
-import { showResults } from '../components/results.js';
-import { emptyState, errorState, loading } from '../components/layout.js';
+import { showResults, resultsPlaceholder } from '../components/results.js';
+import { placeSearch } from '../components/place-search.js';
+import { categoryLook } from '../components/categories.js';
+import { icon } from '../components/icons.js';
+import { emptyState, errorState } from '../components/layout.js';
 
-const option = (value, label, selected) => html`<option value="${value}" ${selected ? 'selected' : ''}>${label}</option>`;
+const SORTS = [['relevance', 'directory.sortRelevance'], ['name', 'directory.sortName'], ['newest', 'directory.sortNewest']];
 
 export async function directoryPage({ query, signal }) {
-  const state = {
-    q: query.get('q') || '',
-    region: query.get('region') || '',
-    province: query.get('province') || '',
-    city: query.get('city') || '',
-    category: query.get('category') || '',
-    sort: query.get('sort') || 'relevance',
-  };
+  // The category strip is the category filter here (app.js turns on html.has-catbar for this route)
   setPage({ title: t('directory.title'), description: t('meta.defaultDescription'), path: '/directory' });
+
+  const sortParam = query.get('sort');
+  const state = {
+    q: (query.get('q') || '').trim(),
+    category: query.get('category') || '',
+    sort: SORTS.some(([v]) => v === sortParam) ? sortParam : 'relevance',
+    place: null, // { kind: 'city' | 'province' | 'region', id, name, area_slug }
+  };
 
   const main = document.getElementById('main');
   mount(main, html`
-    <div class="container page">
-      <h1>${t('directory.title')}</h1>
-      <p class="muted">${t('directory.intro')}</p>
-      <div class="directory-layout">
-        <form id="filters" class="filters-box" role="search">${loading()}</form>
-        <section id="results" aria-label="${t('directory.title')}"></section>
+    <div class="dir">
+      <div class="dir-head">
+        <div class="container">
+          <h1 class="dir-head__title">${t('directory.title')}</h1>
+          <p class="dir-head__intro">${t('directory.intro')}</p>
+          <form class="dir-search" id="dir-search" role="search" aria-label="${t('directory.searchLabel')}">
+            <div class="dir-search__field">
+              ${icon('search')}
+              <div class="dir-search__text">
+                <label class="dir-search__label" for="dir-q">${t('search.whatLabel')}</label>
+                <input class="dir-search__input" id="dir-q" name="q" type="search" value="${state.q}"
+                  placeholder="${t('search.whatPlaceholder')}" autocomplete="off" enterkeyhint="search">
+              </div>
+            </div>
+            <div class="dir-search__field">
+              ${icon('map-pin')}
+              <div class="dir-search__text" id="dir-place"></div>
+            </div>
+            <button class="btn btn--primary btn--lg dir-search__btn" type="submit">${icon('search')}${t('common.search')}</button>
+          </form>
+          <p class="dir-search__msg" id="dir-place-msg" aria-live="polite"></p>
+        </div>
       </div>
-    </div>`);
-  const isNarrow = () => window.matchMedia('(max-width: 799px)').matches;
 
+      <nav class="catbar dir-catbar" aria-label="${t('a11y.categoriesNav')}">
+        <ul class="list-reset catbar__list" id="dir-cats"></ul>
+      </nav>
+
+      <section class="container dir-results" aria-labelledby="dir-results-title">
+        <div class="dir-bar">
+          <div class="dir-bar__main">
+            <h2 class="sr-only" id="dir-results-title">${t('directory.resultsTitle')}</h2>
+            <p class="dir-count" id="dir-count" aria-live="polite" tabindex="-1">${t('a11y.loading')}</p>
+            <ul class="list-reset dir-active" id="dir-active" aria-label="${t('directory.activeFilters')}" hidden></ul>
+          </div>
+          <div class="dir-sort">
+            <label class="dir-sort__label" for="dir-sort">${t('directory.sort')}</label>
+            <select class="input dir-sort__select" id="dir-sort">
+              ${SORTS.map(([v, key]) => html`<option value="${v}" ${v === state.sort ? 'selected' : ''}>${t(key)}</option>`)}
+            </select>
+          </div>
+        </div>
+        <div class="dir-results__list" id="results">${resultsPlaceholder()}</div>
+      </section>
+    </div>`);
+
+  const $ = (sel) => main.querySelector(sel);
+  const form = $('#dir-search');
+  const qInput = $('#dir-q');
+  const placeMsg = $('#dir-place-msg');
+  const catList = $('#dir-cats');
+  const countEl = $('#dir-count');
+  const chipList = $('#dir-active');
+  const sortSel = $('#dir-sort');
+  const resultsEl = $('#results');
+  const section = $('.dir-results');
+  const catbar = $('.dir-catbar');
+
+  const place = placeSearch($('#dir-place'), {
+    labelClass: 'dir-search__label',
+    inputClass: 'dir-search__input',
+    kindIcons: true,
+    onSelect: (p) => {
+      clearPlaceMsg();
+      if (!p) return; // an emptied field applies on Search
+      state.place = p;
+      state.q = qInput.value.trim();
+      run();
+    },
+  });
+
+  // ---- URLs for the current filters (category links, the address bar) ----
+  const params = (over = {}) => {
+    const s = { ...state, ...over };
+    const p = new URLSearchParams();
+    if (s.q) p.set('q', s.q);
+    if (s.category) p.set('category', s.category);
+    if (s.place) p.set(s.place.kind, s.place.kind === 'city' ? String(s.place.id) : s.place.area_slug);
+    if (s.sort !== 'relevance') p.set('sort', s.sort);
+    return p;
+  };
+  const urlFor = (over) => { const p = params(over).toString(); return `${location.pathname}${p ? `?${p}` : ''}`; };
+
+  // ---- Category strip: drawn once ("All" right away, the categories when loaded), then only
+  // its links and aria-current change, so keyboard focus is never lost ----
+  function renderCats(list = []) {
+    mount(catList, html`
+      <li><a class="catbar__item" href="/directory" data-cat="" aria-label="${t('directory.anyCategory')}">${icon('layout-grid')}${t('categories.all')}</a></li>
+      ${list.map((c) => {
+        const look = categoryLook(c);
+        return html`<li><a class="catbar__item" href="/directory" data-cat="${c.slug}"
+          ${look.short !== c.name ? html`aria-label="${c.name}"` : ''}>${icon(look.icon)}${look.short}</a></li>`;
+      })}`);
+    updateCats();
+  }
+  function updateCats() {
+    catList.querySelectorAll('a[data-cat]').forEach((a) => {
+      a.href = urlFor({ category: a.dataset.cat });
+      if (a.dataset.cat === state.category) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  function revealActiveCat() {
+    const a = catList.querySelector('[aria-current]');
+    if (!a || catList.scrollWidth <= catList.clientWidth) return;
+    catList.scrollLeft = a.parentElement.offsetLeft - (catList.clientWidth - a.offsetWidth) / 2;
+  }
+  renderCats();
+
+  // ---- Lists the filters need (cached for the session after the first visit) ----
   let cats; let regions; let provinces;
   try {
     [cats, regions, provinces] = await Promise.all([getCategories(), getRegions(), getProvinces()]);
   } catch (err) {
     if (signal.aborted) return;
     console.error(err);
-    mount(main.querySelector('#filters'), errorState('dir-retry'));
-    main.querySelector('#dir-retry').addEventListener('click', () => directoryPage({ query, signal }));
+    countEl.textContent = '';
+    mount(resultsEl, errorState('dir-retry'));
+    $('#dir-retry').addEventListener('click', () => directoryPage({ query, signal }));
     return;
   }
   if (signal.aborted) return;
 
-  // A city chosen on the homepage arrives as ?city=<id>: work out its province and region.
-  if (state.city && !state.province) {
+  // ---- The place from the URL: ?city=<id> (from the homepage search), ?province= or ?region= <slug> ----
+  const cityId = Number(query.get('city')) || 0;
+  if (cityId) {
     try {
-      const [loc] = await select('locations', `select=province_id,region_id&id=eq.${Number(state.city) || 0}`, { signal });
-      if (loc) {
-        state.province = provinces.find((p) => p.id === loc.province_id)?.slug || '';
-        state.region = regions.find((r) => r.id === loc.region_id)?.slug || '';
-      }
-    } catch { /* the filter still works without the dropdowns */ }
-    if (signal.aborted) return;
-  }
-  // If only a province is given, infer its region.
-  const provinceRow = provinces.find((p) => p.slug === state.province);
-  if (provinceRow && !state.region) state.region = regions.find((r) => r.id === provinceRow.region_id)?.slug || '';
-
-  const form = main.querySelector('#filters');
-  mount(form, html`
-    <div class="search-row">
-      <label for="f-q" class="sr-only">${t('directory.keyword')}</label>
-      <input id="f-q" name="q" class="input" type="search" value="${state.q}" placeholder="${t('search.whatPlaceholder')}" enterkeyhint="search">
-      <button class="btn btn-primary" type="submit">${t('common.search')}</button>
-    </div>
-    <details class="filters" ${isNarrow() ? '' : 'open'}>
-    <summary>${t('directory.filters')} <span class="filter-count" aria-live="polite"></span></summary>
-    <div class="filters-body">
-    <div class="field">
-      <label for="f-category" class="field-label">${t('directory.category')}</label>
-      <select id="f-category" name="category" class="input">
-        ${option('', t('directory.anyCategory'))}
-        ${cats.map((c) => option(c.slug, c.name, c.slug === state.category))}
-      </select>
-    </div>
-    <div class="field">
-      <label for="f-region" class="field-label">${t('directory.region')}</label>
-      <select id="f-region" name="region" class="input">
-        ${option('', t('directory.anyRegion'))}
-        ${regions.map((r) => option(r.slug, r.name, r.slug === state.region))}
-      </select>
-    </div>
-    <div class="field">
-      <label for="f-province" class="field-label">${t('directory.province')}</label>
-      <select id="f-province" name="province" class="input"></select>
-    </div>
-    <div class="field">
-      <label for="f-city" class="field-label">${t('directory.cityMunicipality')}</label>
-      <select id="f-city" name="city" class="input"></select>
-    </div>
-    <div class="field">
-      <label for="f-sort" class="field-label">${t('directory.sort')}</label>
-      <select id="f-sort" name="sort" class="input">
-        ${option('relevance', t('directory.sortRelevance'), state.sort === 'relevance')}
-        ${option('name', t('directory.sortName'), state.sort === 'name')}
-        ${option('newest', t('directory.sortNewest'), state.sort === 'newest')}
-      </select>
-    </div>
-    <div class="filters-actions">
-      <button class="btn btn-ghost btn-small" type="button" id="f-clear">${t('common.clear')}</button>
-    </div>
-    </div></details>`);
-
-  const $ = (sel) => form.querySelector(sel);
-
-  function fillProvinces() {
-    const region = regions.find((r) => r.slug === state.region);
-    const list = region ? provinces.filter((p) => p.region_id === region.id) : provinces;
-    mount($('#f-province'), html`${option('', t('directory.anyProvince'))}${list.map((p) => option(p.slug, p.name, p.slug === state.province))}`);
-    $('#f-province').disabled = list.length === 0;
-  }
-
-  async function fillCities() {
-    const sel = $('#f-city');
-    const province = provinces.find((p) => p.slug === state.province);
-    const region = regions.find((r) => r.slug === state.region);
-    let cities = [];
-    if (province) cities = await getCities({ provinceId: province.id });
-    else if (region) cities = await getCities({ regionId: region.id }); // places with no province (e.g. Metro Manila)
-    if (signal.aborted) return;
-    if (!cities.length) {
-      mount(sel, option('', t('directory.chooseProvinceFirst')));
-      sel.disabled = true;
-      return;
+      const [loc] = await select('locations', `select=id,name,slug,area_slug&id=eq.${cityId}`, { signal });
+      if (loc) state.place = { kind: 'city', id: loc.id, name: loc.name, area_slug: loc.area_slug, slug: loc.slug };
+    } catch (err) {
+      if (signal.aborted) return;
+      console.error(err);
     }
-    sel.disabled = false;
-    mount(sel, html`${option('', t('directory.anyCity'))}${cities.map((c) => option(String(c.id), c.name, String(c.id) === state.city))}`);
-    if (state.city && !cities.some((c) => String(c.id) === state.city)) state.city = '';
+    if (signal.aborted) return;
+  }
+  if (!state.place) {
+    const prov = provinces.find((p) => p.slug === query.get('province'));
+    const reg = regions.find((r) => r.slug === query.get('region'));
+    if (prov) state.place = { kind: 'province', id: prov.id, name: prov.name, area_slug: prov.slug };
+    else if (reg) state.place = { kind: 'region', id: reg.id, name: reg.name, area_slug: reg.slug };
+  }
+  if (state.place) place.set(state.place);
+  if (state.category && !cats.some((c) => c.slug === state.category)) state.category = '';
+
+  // ---- Removable chips for the active filters ----
+  const activeCount = () => [state.q, state.place, state.category].filter(Boolean).length;
+  function renderChips() {
+    const cat = cats.find((c) => c.slug === state.category);
+    const chips = [];
+    if (state.q) chips.push({ key: 'q', ic: 'search', label: t('directory.queryChip', { q: state.q }) });
+    if (state.place) chips.push({ key: 'place', ic: 'map-pin', label: state.place.name });
+    if (cat) chips.push({ key: 'category', ic: categoryLook(cat).icon, label: cat.name });
+    chipList.hidden = !chips.length;
+    mount(chipList, html`${chips.map((c) => html`<li>
+        <button class="dir-chip" type="button" data-remove="${c.key}" aria-label="${t('directory.removeFilter', { label: c.label })}">
+          ${icon(c.ic)}<span class="dir-chip__label">${c.label}</span><span class="dir-chip__x">${icon('x')}</span>
+        </button></li>`)}
+      ${chips.length > 1 ? html`<li><button class="dir-clear" type="button" data-remove="all">${t('common.clear')}</button></li>` : ''}`);
   }
 
-  async function run() {
-    const active = [state.category, state.region, state.province, state.city].filter(Boolean).length;
-    form.querySelector('.filter-count').textContent = active ? `(${active})` : '';
-    setQuery({ q: state.q, category: state.category, region: state.region, province: state.province,
-      city: state.city, sort: state.sort === 'relevance' ? '' : state.sort });
-    const region = regions.find((r) => r.slug === state.region);
-    const province = provinces.find((p) => p.slug === state.province);
+  // ---- No results: say what was searched and offer ways out ----
+  function emptyView() {
+    const popular = t('home.popular');
+    const filtered = activeCount() > 0;
+    const widen = state.q && (state.place || state.category);
+    return emptyState(t('directory.emptyTitle'), filtered ? t('directory.emptyText') : t('directory.emptyAll'), html`
+      ${filtered ? html`<div class="dir-empty__actions">
+        ${widen ? html`<button class="btn btn--dark" type="button" data-remove="widen">${icon('search')}${t('directory.searchEverywhere', { q: state.q })}</button>` : ''}
+        <button class="btn" type="button" data-remove="all">${icon('x')}${t('common.clear')}</button>
+      </div>` : ''}
+      ${Array.isArray(popular) && popular.length ? html`<div class="dir-empty__popular">
+        <p class="dir-empty__label" id="dir-popular-label">${t('directory.tryPopular')}</p>
+        <ul class="list-reset dir-empty__chips" aria-labelledby="dir-popular-label">
+          ${popular.map((p) => html`<li><a class="dir-pop" href="/directory?q=${encodeURIComponent(p)}">${icon('search')}${p}</a></li>`)}
+        </ul>
+      </div>` : ''}
+      <p class="dir-empty__owner"><a href="/contact">${t('directory.emptyOwner')}</a></p>`, { iconName: 'search-x' });
+  }
+
+  // ---- Run the search (each new run cancels the one still loading) ----
+  let runCtl = null;
+  async function run({ scroll = false } = {}) {
+    runCtl?.abort();
+    const ctl = new AbortController();
+    runCtl = ctl;
+    const stop = () => ctl.abort();
+    signal.addEventListener('abort', stop, { once: true });
+
+    const q = params();
+    setQuery({ q: state.q, category: state.category, sort: q.get('sort'),
+      city: q.get('city'), province: q.get('province'), region: q.get('region') });
+    updateCats();
+    renderChips();
+    // A category picked in the stuck strip: bring the results count back into view under it
+    if (scroll && section.getBoundingClientRect().top < catbar.getBoundingClientRect().bottom) section.scrollIntoView({ block: 'start' });
+
     const category = cats.find((c) => c.slug === state.category);
-    const args = {
+    const p = state.place;
+    await showResults(resultsEl, {
       p_q: state.q || null,
-      p_region_id: region?.id ?? null,
-      p_province_id: province?.id ?? null,
-      p_location_id: state.city ? Number(state.city) : null,
+      p_region_id: p?.kind === 'region' ? p.id : null,
+      p_province_id: p?.kind === 'province' ? p.id : null,
+      p_location_id: p?.kind === 'city' ? p.id : null,
       p_category_id: category?.id ?? null,
       p_sort: state.sort,
-    };
-    await showResults(main.querySelector('#results'), args, {
-      signal,
-      empty: emptyState(t('directory.emptyTitle'), t('directory.emptyText'),
-        html`<p><a href="/contact">${t('directory.emptyOwner')}</a></p>`),
-    });
+    }, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView() });
+    signal.removeEventListener('abort', stop);
   }
 
-  fillProvinces();
-  await fillCities();
-  if (signal.aborted) return;
-
-  $('#f-region').addEventListener('change', async (e) => {
-    state.region = e.target.value; state.province = ''; state.city = '';
-    fillProvinces(); await fillCities(); run();
-  });
-  $('#f-province').addEventListener('change', async (e) => {
-    state.province = e.target.value; state.city = '';
-    const p = provinces.find((x) => x.slug === state.province);
-    if (p) { state.region = regions.find((r) => r.id === p.region_id)?.slug || state.region; $('#f-region').value = state.region; }
-    await fillCities(); run();
-  });
-  $('#f-city').addEventListener('change', (e) => { state.city = e.target.value; run(); });
-  $('#f-category').addEventListener('change', (e) => { state.category = e.target.value; run(); });
-  $('#f-sort').addEventListener('change', (e) => { state.sort = e.target.value; run(); });
-  form.addEventListener('submit', (e) => {
+  // ---- Search form: a typed place that was not picked from the list uses the best match ----
+  function clearPlaceMsg() {
+    placeMsg.textContent = '';
+    place.input.removeAttribute('aria-invalid');
+    place.input.removeAttribute('aria-describedby');
+  }
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    state.q = $('#f-q').value.trim();
+    clearPlaceMsg();
+    place.close();
+    const typed = place.input.value.trim();
+    let chosen = place.value;
+    if (!chosen && typed) {
+      try {
+        [chosen] = typed.length >= 2 ? await rpc('search_places', { p_q: typed, p_limit: 1 }, { signal }) : [];
+      } catch (err) {
+        if (signal.aborted) return;
+        console.error(err);
+      }
+      if (signal.aborted) return;
+      if (!chosen) {
+        mount(placeMsg, html`${icon('circle-alert')}<span>${t('directory.placeNotFound', { place: typed })}</span>`);
+        place.input.setAttribute('aria-invalid', 'true');
+        place.input.setAttribute('aria-describedby', 'dir-place-msg');
+        place.input.focus();
+        return;
+      }
+      place.set(chosen);
+    }
+    state.q = qInput.value.trim();
+    state.place = chosen || null;
     run();
   });
-  $('#f-clear').addEventListener('click', async () => {
-    Object.assign(state, { q: '', region: '', province: '', city: '', category: '', sort: 'relevance' });
-    form.reset(); $('#f-q').value = ''; $('#f-category').value = ''; $('#f-region').value = ''; $('#f-sort').value = 'relevance';
-    fillProvinces(); await fillCities(); run();
+  place.input.addEventListener('input', () => { if (placeMsg.textContent) clearPlaceMsg(); });
+
+  // ---- Category strip: filter in place (modified clicks still open a new tab) ----
+  catList.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-cat]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (a.dataset.cat === state.category) return;
+    state.category = a.dataset.cat;
+    run({ scroll: true });
   });
 
+  sortSel.addEventListener('change', () => { state.sort = sortSel.value; run(); });
+
+  // ---- Removing filters: chips, "Clear filters", and the buttons in the empty state ----
+  main.querySelector('.dir-results').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-remove]');
+    if (!b) return;
+    const what = b.dataset.remove;
+    const fromChips = chipList.contains(b);
+    const index = fromChips ? [...chipList.querySelectorAll('button')].indexOf(b) : -1;
+    if (what === 'q' || what === 'all') { state.q = ''; qInput.value = ''; }
+    if (what === 'place' || what === 'all' || what === 'widen') { state.place = null; place.clear(); clearPlaceMsg(); }
+    if (what === 'category' || what === 'all' || what === 'widen') state.category = '';
+    run();
+    // the button is gone: keep focus nearby (the next chip, or the results count)
+    const buttons = [...chipList.querySelectorAll('button')];
+    (fromChips && buttons[Math.min(index, buttons.length - 1)]) ? buttons[Math.min(index, buttons.length - 1)].focus() : countEl.focus();
+  });
+
+  renderCats(cats);
+  revealActiveCat();
   await run();
 }

@@ -1,4 +1,4 @@
-/* KapitBiz — shared base styles (public site + admin).
+/* KapitBiz — base styles for the ADMIN dashboard (the public site uses site.css only).
    Colors come from config.js at runtime; these are the same values as fallbacks. */
 :root {
   --primary: #0B6B74;
