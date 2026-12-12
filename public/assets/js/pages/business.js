@@ -10,7 +10,7 @@ import { t } from '../i18n/index.js';
 import { telHref, whatsappHref, messengerHref, mailHref, mapHref } from '../lib/format.js';
 import { DAYS, rangesFor, formatRanges, hasHours, manilaNow } from '../lib/hours.js';
 import { businessTitle, businessDescription, businessJsonLd, areaName } from '../lib/business-seo.js';
-import { breadcrumb, errorState, loading, emptyState, setChrome } from '../components/layout.js';
+import { breadcrumb, errorState, emptyState, setChrome, skeleton, skLine, skBox, times } from '../components/layout.js';
 import { statusPill, rowCard, directoryRowCard } from '../components/card.js';
 import { categoryLook } from '../components/categories.js';
 import { config } from '../config.js';
@@ -57,7 +57,7 @@ function gallery(photos) {
         ${photos.map((p, i) => html`<a class="gallery-item" href="${p.url}" target="_blank" rel="noopener">
           <img src="${p.url}" alt="${p.alt || t('a11y.photoNumber', { n: i + 1, total: photos.length })}"
             ${i === 0 ? html`fetchpriority="high"` : html`loading="lazy"`} decoding="async"
-            width="${p.width || 1200}" height="${p.height || 800}"></a>`)}
+            width="${p.width || 1200}" height="${p.height || 800}"><span class="sr-only"> ${t('business.newTab')}</span></a>`)}
       </div>
       ${photos.length > 1 ? html`<p class="gallery-hint">${icon('image')}${t('business.swipeHint', { count: photos.length })}</p>` : ''}
     </div>`;
@@ -75,8 +75,42 @@ function noPhotoCover(look, categoryName) {
     </div>`;
 }
 
+/** Skeleton while the listing loads: dark header (name, actions, photos) and the panels below. */
+const panelSkeleton = (lines, cls = 'body-text') => html`<div class="panel">
+  <div class="panel__head">${skBox('panel__icon')}${skLine('panel__title', 40)}</div>
+  ${times(lines, (i) => skLine(cls, i === lines - 1 ? 60 : 100))}
+</div>`;
+const pageSkeleton = () => skeleton(html`
+  <section class="biz-hero">
+    <div class="mesh"></div><div class="gridlines"></div>
+    <div class="container">
+      <div class="crumbs"><ol><li>${skLine('sk-crumb', 100)}</li></ol></div>
+      <div class="biz-hero__grid">
+        <div class="biz-id">
+          <div class="biz-id__badges">${skBox('badge sk-badge')}${skBox('badge sk-badge')}</div>
+          <div class="biz-title">${skLine('', 80)}${skLine('', 50)}</div>
+          <div class="biz-meta">${skLine('biz-meta__loc sk-meta', 100)}${skBox('status status--lg sk-status')}</div>
+          <div class="actions">
+            <div class="actions__main">${skBox('btn btn--lg')}${skBox('btn btn--lg')}</div>
+            <ul class="list-reset actions__more">${times(6, () => html`<li>${skBox('act')}</li>`)}</ul>
+          </div>
+        </div>
+        <div class="biz-gallery"><div class="gallery">${skBox('gallery-item')}${skBox('gallery-item')}</div>${skLine('gallery-hint', 30)}</div>
+      </div>
+    </div>
+  </section>
+  <div class="biz-body">
+    <div class="container">
+      <div class="biz-layout">
+        <div class="stack">${panelSkeleton(4)}${panelSkeleton(2, 'sk-tags')}${panelSkeleton(3)}</div>
+        <div class="stack biz-side">${panelSkeleton(7, 'sk-hours')}${panelSkeleton(3)}</div>
+      </div>
+    </div>
+  </div>`);
+
 const act = (href, label, iconName, external = true) => (href ? html`<li><a class="act" href="${href}"${external
-  ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(iconName)}<span class="act__label">${label}</span></a></li>` : '');
+  ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(iconName)}<span class="act__label">${label}</span>${external
+  ? html`<span class="sr-only"> ${t('business.newTab')}</span>` : ''}</a></li>` : '');
 
 /** "More to explore": same province (or region, e.g. Metro Manila) first, then same category. */
 async function loadRelated(b, signal) {
@@ -106,10 +140,8 @@ async function loadRelated(b, signal) {
 
 export async function businessPage({ params, signal }) {
   const main = document.getElementById('main');
-  // Loading: the dark header shell, so the page does not flash light then dark
-  mount(main, html`<section class="biz-hero biz-hero--loading">
-    <div class="mesh" aria-hidden="true"></div><div class="gridlines" aria-hidden="true"></div>
-    <div class="container">${loading()}</div></section>`);
+  // Loading: the page in grey shapes on the dark header, so nothing flashes or jumps
+  mount(main, pageSkeleton());
   let b;
   try {
     b = await rpc('get_business', { p_slug: params.slug }, { signal });
@@ -118,7 +150,7 @@ export async function businessPage({ params, signal }) {
     console.error(err);
     setChrome({ tabbar: true });
     setPage({ title: t('common.errorTitle'), noindex: true });
-    mount(main, html`<div class="container page">${errorState('biz-retry', { level: 1 })}</div>`);
+    mount(main, html`<div class="container page page--full">${errorState('biz-retry', { level: 1 })}</div>`);
     main.querySelector('#biz-retry').addEventListener('click', () => businessPage({ params, signal }));
     return;
   }
@@ -126,7 +158,7 @@ export async function businessPage({ params, signal }) {
   if (!b) {
     setChrome({ tabbar: true });
     setPage({ title: t('business.notFoundTitle'), noindex: true });
-    mount(main, html`<div class="container page">${emptyState(t('business.notFoundTitle'), t('business.notFoundText'),
+    mount(main, html`<div class="container page page--full">${emptyState(t('business.notFoundTitle'), t('business.notFoundText'),
       html`<p><a class="btn" href="/directory">${t('common.backToDirectory')}</a></p>`, { level: 1, iconName: 'search-x' })}</div>`);
     return;
   }
@@ -162,7 +194,8 @@ export async function businessPage({ params, signal }) {
     chat && { href: chat, label: chatLabel, icon: chatIcon, external: true },
   ].filter(Boolean);
   const mainButton = (a, i) => html`<a class="btn ${i === 0 ? 'btn--primary' : 'btn--glass'} btn--lg" href="${a.href}"${a.external
-    ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(a.icon)}${a.label}</a>`;
+    ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(a.icon)}${a.label}${a.external
+    ? html`<span class="sr-only"> ${t('business.newTab')}</span>` : ''}</a>`;
 
   // Phones: the Call/chat dock replaces the tab bar; with neither, the tab bar comes back
   setChrome(mainActions.length ? { dock: true } : { tabbar: true });

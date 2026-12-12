@@ -20,6 +20,15 @@ document.documentElement.lang = config.site.language === 'fil' ? 'fil' : 'en';
 mount(document.getElementById('site-header'), header());
 mount(document.getElementById('site-footer'), footer());
 
+// Motion (lib/motion.js: page cross-fades, compact header, nav indicators, reveal on scroll) is
+// optional: it loads on its own, so if it fails to load or to start, the site still works.
+// Until it is in, pages change without a transition. It needs the header and tab bar (above).
+let motion = null;
+import('./lib/motion.js').then((m) => {
+  motion = m;
+  m.initMotion();
+}).catch((err) => console.error(err));
+
 if (!isConfigured()) {
   const bar = document.getElementById('setup-banner');
   mount(bar, html`<p>${isDemo ? t('common.demoMode') : t('common.notConfigured')}</p>`);
@@ -60,4 +69,7 @@ start((path) => {
     h1.setAttribute('tabindex', '-1');
     h1.focus({ preventScroll: true });
   }
+}, {
+  // in-app page changes cross-fade (View Transitions, when motion is allowed)
+  swap: (update, animate) => (motion ? motion.pageSwap(update, animate) : update(false)),
 });

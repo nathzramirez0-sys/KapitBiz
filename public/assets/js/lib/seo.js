@@ -20,6 +20,24 @@ export function absoluteUrl(path = location.pathname) {
   return new URL(path, config.site.url.replace(/\/+$/, '') + '/').href;
 }
 
+/** The share picture for pages without one of their own (Facebook, Messenger and Viber previews). */
+export const DEFAULT_SHARE_IMAGE = { path: '/assets/img/og-default.png', width: 1200, height: 630 };
+
+/**
+ * Open Graph image for a page: its own picture (size unknown), or else the default share image
+ * with its size and alt text. Pure, so functions/b/[slug].js uses it too; base is the site
+ * address (the browser app) or the request origin (the server).
+ */
+export function shareImage(image, base = config.site.url) {
+  if (image) return { url: String(image), width: null, height: null, alt: null };
+  const { path, width, height } = DEFAULT_SHARE_IMAGE;
+  return {
+    url: new URL(path, String(base).replace(/\/+$/, '') + '/').href,
+    width, height,
+    alt: `${config.brand.name}: ${t('home.heroTitle')} ${t('home.heroTitleAccent')}`,
+  };
+}
+
 /**
  * setPage({ title, description, path, image, type, jsonLd, noindex })
  * title is the page part; " | KapitBiz" is added unless fullTitle is true.
@@ -38,8 +56,12 @@ export function setPage({ title, fullTitle = false, description, path, image, ty
   setMetaTag('property', 'og:url', url);
   setMetaTag('property', 'og:site_name', brand);
   setMetaTag('property', 'og:locale', 'en_PH');
-  setMetaTag('property', 'og:image', image || null);
-  setMetaTag('name', 'twitter:card', image ? 'summary_large_image' : 'summary');
+  const share = shareImage(image);
+  setMetaTag('property', 'og:image', share.url);
+  setMetaTag('property', 'og:image:width', share.width);
+  setMetaTag('property', 'og:image:height', share.height);
+  setMetaTag('property', 'og:image:alt', share.alt);
+  setMetaTag('name', 'twitter:card', 'summary_large_image');
   setLink('canonical', noindex ? null : url);
 
   let ld = document.getElementById('ld-json');

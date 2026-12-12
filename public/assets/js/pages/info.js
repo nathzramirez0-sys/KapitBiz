@@ -7,7 +7,7 @@ import { setPage } from '../lib/seo.js';
 import { t, tHtml, format } from '../i18n/index.js';
 import { peso, telHref, mailHref, messengerHref, whatsappHref } from '../lib/format.js';
 import { config } from '../config.js';
-import { loading, errorState, emptyState } from '../components/layout.js';
+import { errorState, emptyState, skeleton, skLine, skBox, times } from '../components/layout.js';
 import { icon } from '../components/icons.js';
 
 const main = () => document.getElementById('main');
@@ -74,8 +74,20 @@ function planCard(p) {
   </li>`;
 }
 
+/** Stand-in for a plan card while the packages load (the starting data has two plans). */
+const planSkeleton = () => html`<li class="plan">
+  <div class="plan__top">${skBox('squircle squircle--sm')}${skLine('plan__name', 40)}</div>
+  <div class="plan__price">${skLine('plan__amount', 50)}</div>
+  <div class="plan__desc">${skLine('', 100)}${skLine('sk-phone', 60)}</div>
+  <ul class="list-reset info-checks plan__features">${times(6, () => html`<li>${skBox('info-checks__icon')}${skLine('', 70)}</li>`)}
+    <li class="sk-phone">${skLine('', 50)}</li></ul>
+  ${skBox('btn btn--lg btn--block plan__cta')}
+</li>`;
+const PLAN_PLACEHOLDERS = 2;
+
 async function loadPlans(box, signal) {
-  mount(box, loading());
+  mount(box, skeleton(html`<ul class="list-reset plans">${times(PLAN_PLACEHOLDERS, planSkeleton)}</ul>
+    <p class="info-note sk-col">${skLine('', 80)}${skLine('sk-phone', 40)}</p>`));
   try {
     const pkgs = await getPackages();
     if (signal.aborted) return;

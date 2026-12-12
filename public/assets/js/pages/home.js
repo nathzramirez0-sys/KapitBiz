@@ -9,10 +9,10 @@ import { navigate } from '../lib/router.js';
 import { placeLabel } from '../lib/format.js';
 import { config } from '../config.js';
 import { placeSearch } from '../components/place-search.js';
-import { businessCard, rowCard, directoryRowCard, statusPill, statusDetail } from '../components/card.js';
+import { businessCard, rowCard, directoryRowCard, statusPill, statusDetail, businessCardSkeleton, rowCardSkeleton } from '../components/card.js';
 import { ISLANDS, islandOf } from '../lib/islands.js';
 import { categoryLook } from '../components/categories.js';
-import { loading } from '../components/layout.js';
+import { skeleton, skLine, skBox, times, logoMark } from '../components/layout.js';
 import { icon } from '../components/icons.js';
 
 const sectionHead = ({ id, eyebrow, title, text, link = '' }) => html`
@@ -80,13 +80,29 @@ function heroPreview(list) {
     </div>`;
 }
 
+// ---- Skeletons while each section loads: the same grid, tile and card sizes as the content ----
+const CAT_TILES = 14;          // the starting categories (components/categories.js)
+const FEATURED_CARDS = 3;      // one desktop row
+const MORE_ROWS = 6;           // five listings + the directory tile
+const AREA_GROUPS = [9, 3, 2]; // provinces per island group (Luzon, Visayas, Mindanao)
+
+const categoriesSkeleton = () => skeleton(html`<div class="cat-panel"><ul class="list-reset cat-grid">
+  ${times(CAT_TILES, () => html`<li><span class="cat">${skBox('squircle')}<span class="cat__label">${skLine('', 80)}${skLine('', 50)}</span></span></li>`)}
+</ul></div>`);
+const featuredSkeleton = () => skeleton(html`<ul class="list-reset rail">${times(FEATURED_CARDS, () => html`<li>${businessCardSkeleton()}</li>`)}</ul>`);
+const moreSkeleton = () => skeleton(html`<ul class="list-reset row-grid">${times(MORE_ROWS, () => html`<li>${rowCardSkeleton()}</li>`)}</ul>`);
+const areasSkeleton = () => skeleton(html`<div class="provinces">${AREA_GROUPS.map((n) => html`<div class="prov-group">
+  ${skLine('prov-group__title', 30)}
+  <ul class="list-reset prov-list">${times(n, () => html`<li><span class="prov sk-row">${skLine('', 60)}${skBox('sk-pill')}</span></li>`)}</ul>
+</div>`)}</div>`);
+
 /** The four illustrated "How it works" cards. The illustrations are fixed; their text is in i18n. */
 function howCards() {
   const steps = t('home.how');
   const art = t('home.howArt');
   const viz = [
     html`<div class="chat">
-      <div class="chat__head"><span class="brand__mark"></span><span><b>${config.brand.name}</b><small>${art.chatChannel}</small></span></div>
+      <div class="chat__head">${logoMark()}<span><b>${config.brand.name}</b><small>${art.chatChannel}</small></span></div>
       <p class="bubble bubble--out">${art.chatOut}</p>
       <p class="bubble bubble--in">${art.chatIn}</p>
     </div>`,
@@ -174,7 +190,7 @@ export async function homePage({ signal }) {
     <section class="section" aria-labelledby="cat-title">
       <div class="container">
         ${sectionHead({ id: 'cat-title', eyebrow: t('home.categoriesEyebrow'), title: t('home.categoriesTitle'), text: t('home.categoriesText') })}
-        <div id="home-categories">${loading()}</div>
+        <div id="home-categories">${categoriesSkeleton()}</div>
       </div>
     </section>
 
@@ -182,21 +198,21 @@ export async function homePage({ signal }) {
       <div class="container">
         ${sectionHead({ id: 'feat-title', eyebrow: t('home.featuredEyebrow'), title: t('home.featuredTitle'), text: t('home.featuredText'),
           link: arrowLink('/directory', t('common.viewAll')) })}
-        <div id="home-featured">${loading()}</div>
+        <div id="home-featured">${featuredSkeleton()}</div>
       </div>
     </section>
 
     <section class="section section--flush" aria-labelledby="more-title">
       <div class="container">
         ${sectionHead({ id: 'more-title', eyebrow: t('home.moreEyebrow'), title: t('home.moreTitle'), text: t('home.moreText') })}
-        <div id="home-more">${loading()}</div>
+        <div id="home-more">${moreSkeleton()}</div>
       </div>
     </section>
 
     <section class="section section--flush" aria-labelledby="area-title">
       <div class="container">
         ${sectionHead({ id: 'area-title', eyebrow: t('home.provincesEyebrow'), title: t('home.provincesTitle'), text: t('home.provincesText') })}
-        <div id="home-areas">${loading()}</div>
+        <div id="home-areas">${areasSkeleton()}</div>
       </div>
     </section>
 
@@ -256,7 +272,8 @@ export async function homePage({ signal }) {
     const el = $(sel);
     if (el) mount(el, html`<p class="muted">${t('common.errorBody')}</p>`);
   });
-  const hideSection = (sel) => { const s = $(sel)?.closest('section'); if (s) s.hidden = true; };
+  // (its skeleton goes too: a hidden section never stays "loading")
+  const hideSection = (sel) => { const el = $(sel); const s = el?.closest('section'); if (s) { mount(el, ''); s.hidden = true; } };
 
   // ---- Categories: the sticky strip and the tile grid (one cached request) ----
   section('#home-categories', async () => {

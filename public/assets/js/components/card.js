@@ -14,6 +14,7 @@ import { config } from '../config.js';
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { categoryLook } from './categories.js';
+import { skLine, skBox } from './layout.js';
 
 const bizHref = (b) => `/b/${encodeURIComponent(b.slug)}`;
 const lookOf = (b) => categoryLook({ slug: b.category_slug, name: b.category_name });
@@ -121,6 +122,29 @@ export function directoryRowCard(title, text, href = '/directory') {
       <span class="row-card__chev" aria-hidden="true">${icon('arrow-right')}</span>
     </article>`;
 }
+
+// ---- Skeletons (inside layout.js skeleton()): the same boxes as the cards, grey ----
+
+/** Stand-in for businessCard() (homepage featured rail). */
+export const businessCardSkeleton = () => html`<div class="biz-card">
+  ${skBox('biz-card__media')}
+  <div class="biz-card__body">
+    ${skLine('biz-card__cat', 40)}${skLine('biz-card__title', 80)}${skLine('biz-card__title sk-phone', 50)}
+    <span class="biz-card__desc">${skLine('', 100)}${skLine('', 90)}${skLine('sk-phone', 50)}</span>
+    <div class="biz-card__foot">${skLine('loc', 50)}${skBox('sk-pill')}</div>
+  </div>
+</div>`;
+
+/** Stand-in for rowCard(). */
+export const rowCardSkeleton = () => html`<div class="row-card">
+  ${skBox('squircle squircle--md')}
+  <div class="row-card__body">
+    ${skLine('row-card__cat', 40)}${skLine('row-card__title', 90)}${skLine('row-card__title sk-wide', 50)}
+    <span class="row-card__desc">${skLine('', 100)}${skLine('', 60)}</span>
+    <div class="row-card__foot">${skBox('sk-pill sk-pill--wide')}${skBox('sk-pill')}${skBox('sk-pill')}</div>
+  </div>
+  ${skBox('row-card__chev')}
+</div>`;
 
 /** A list of result cards in the responsive results grid (1 column on phones, 2 from 600px, 3 from 960px). */
 export function cardGrid(list) {

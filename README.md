@@ -42,12 +42,14 @@ KapitBiz/
 │   ├── index.html               ← public site (all pages are drawn by JavaScript)
 │   ├── admin/index.html         ← admin dashboard
 │   ├── _headers                 ← security headers for the host
+│   ├── favicon.svg, favicon.ico, apple-touch-icon.png, manifest.webmanifest ← tab and home-screen icons
 │   └── assets/
 │       ├── js/config.js         ← ★ YOUR SETTINGS: brand, colors, contact details, Supabase keys
 │       ├── js/i18n/en.js        ← ★ ALL WEBSITE TEXT (About, FAQ, Terms, Privacy too)
 │       ├── js/pages/…           ← public pages (home, directory, business, …)
 │       ├── js/admin/…           ← admin dashboard code
 │       ├── css/…                ← styles
+│       ├── img/…                ← logo mark, logo images, app icons, link-preview share image
 │       └── vendor/supabase.js   ← Supabase library (copied from npm, not a CDN)
 ├── functions/                   ← small server code on Cloudflare: sitemap.xml, robots.txt,
 │                                  link previews for business pages on Facebook/Messenger
@@ -246,6 +248,7 @@ From now on, **every `git push` to `main` updates the live site automatically.**
 3. Wait for the SSL certificate. It shows **Active** after minutes, up to a day.
 4. Update your address in these places:
    - `public/assets/js/config.js` → `site.url`
+   - `public/index.html` → the `og:image` address (the share picture for link previews)
    - Supabase → Authentication → URL Configuration → Site URL and Redirect URLs
 5. Commit and push.
 6. Optional: add the site to **Google Search Console** and submit `https://your-domain/sitemap.xml`.

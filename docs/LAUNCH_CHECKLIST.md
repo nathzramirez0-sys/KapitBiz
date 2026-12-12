@@ -17,9 +17,9 @@ Tick these off before you tell people about the site. Search the project for `PL
 
 ## 2. Look and brand
 
-- [ ] **Logo:** the header shows a text wordmark ("Kapit" + "Biz"). To use an image, put a small SVG or PNG in `public/assets/img/` and set `brand.logoUrl: '/assets/img/logo.svg'`.
-- [ ] **Favicon:** replace `public/favicon.svg` with your icon.
-- [ ] **Share image:** add `public/assets/img/og-default.png` (1200 × 630 px). This is what Facebook shows when someone shares your home page. Then add `<meta property="og:image" content="https://YOUR-DOMAIN/assets/img/og-default.png">` inside the `seo:start` block of `public/index.html`. Business pages use their own cover photo automatically.
+- [ ] **Logo:** the header and footer show the KapitBiz mark (two linked rings on a teal tile) next to the text wordmark "Kapit" + "Biz". The mark's master file is `public/assets/img/logo-mark.svg`; the site draws the same shapes inline (`brand()` in `public/assets/js/components/layout.js`). For your Facebook page, flyers and print use `public/assets/img/logo-on-light.png` (for white backgrounds) or `logo-on-dark.png` (for dark backgrounds): 1200 px wide, transparent background. To show your own logo image in the header instead, put a small SVG or PNG in `public/assets/img/` and set `brand.logoUrl: '/assets/img/logo.svg'`.
+- [ ] **Icons:** browser tab `public/favicon.svg` (a copy of `logo-mark.svg`) plus `public/favicon.ico` for older browsers; iPhone home screen `public/apple-touch-icon.png` (180 × 180); Android and installed-app icons `public/assets/img/icon-192.png`, `icon-512.png` and `icon-maskable-512.png`, listed in `public/manifest.webmanifest`. If you ever change the logo, replace all of them with the same names and sizes.
+- [ ] **Share image:** `public/assets/img/og-default.png` (1200 × 630 px) is the picture Facebook, Messenger and Viber show when someone shares the home page or any page without a photo of its own, including business pages that have no photos yet. Business pages with photos use their first photo. Its address in `public/index.html` (`og:image`, inside the `seo:start` block) must match `site.url`: when you move to your own domain, change it there too (`npm test` reminds you). After launch, paste your address into Facebook's Sharing Debugger (developers.facebook.com/tools/debug) and press **Scrape Again** whenever the picture changes.
 - [ ] **Colors** (optional): `config.js` → `colors`. Keep text dark on light backgrounds for readability.
 
 ## 3. Prices and packages

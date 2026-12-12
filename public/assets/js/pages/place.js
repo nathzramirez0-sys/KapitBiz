@@ -8,8 +8,8 @@ import { html, mount } from '../lib/html.js';
 import { rpc } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t } from '../i18n/index.js';
-import { showResults } from '../components/results.js';
-import { breadcrumb, emptyState, errorState, loading } from '../components/layout.js';
+import { showResults, resultsPlaceholder } from '../components/results.js';
+import { breadcrumb, emptyState, errorState, skeleton, skLine, skBox, times } from '../components/layout.js';
 import { categoryLook } from '../components/categories.js';
 import { icon } from '../components/icons.js';
 import { notFoundPage } from './notfound.js';
@@ -35,15 +35,40 @@ const chipGroup = (id, iconName, title, chips) => html`
     <ul class="list-reset place-chips" aria-labelledby="${id}">${chips}</ul>
   </div>`;
 
-/** The dark header shell with a spinner, so the page does not flash light then dark. */
-const loadingHero = () => html`<section class="place-hero place-hero--loading">
-  <div class="mesh" aria-hidden="true"></div><div class="gridlines" aria-hidden="true"></div>
-  <div class="container">${loading()}</div></section>`;
+// ---- Skeleton while the place loads: the dark header and the body in their final layout ----
+const crumbSkeleton = () => html`<div class="crumbs"><ol><li>${skLine('sk-crumb', 100)}</li></ol></div>`;
+
+/** Browse chips stand-in: groups = 2 on area pages (cities + categories), 1 on city pages. */
+const browseShapes = (groups) => times(groups, () => html`<div class="place-group">
+  ${skLine('place-group__title', 30)}
+  <ul class="list-reset place-chips">${times(4, () => html`<li>${skBox('place-chip')}</li>`)}</ul>
+</div>`);
+
+const pageSkeleton = (groups) => skeleton(html`
+  <section class="place-hero">
+    <div class="mesh"></div><div class="gridlines"></div>
+    <div class="container">
+      ${crumbSkeleton()}
+      <div class="place-hero__body">
+        ${skBox('eyebrow-chip')}
+        <div class="place-hero__head">${skLine('place-hero__title', 60)}</div>
+        <div class="place-hero__lead">${skLine('', 90)}${skLine('', 70)}${skLine('sk-phone', 40)}</div>
+      </div>
+    </div>
+  </section>
+  <div class="place-body">
+    <div class="container">
+      <div class="place-browse">${browseShapes(groups)}</div>
+      <section class="place-results">
+        ${skLine('place-results__title', 30)}${skLine('results-count', 40)}${resultsPlaceholder()}
+      </section>
+    </div>
+  </div>`);
 
 export async function placePage({ params, signal }) {
   const { area, city = null, category = null } = params;
   const main = document.getElementById('main');
-  mount(main, loadingHero());
+  mount(main, pageSkeleton(city ? 1 : 2));
 
   let info;
   try {
@@ -52,7 +77,7 @@ export async function placePage({ params, signal }) {
     if (signal.aborted) return;
     console.error(err);
     setPage({ title: t('common.errorTitle'), noindex: true });
-    mount(main, html`<div class="container page">${errorState('place-retry', { level: 1 })}</div>`);
+    mount(main, html`<div class="container page page--full">${errorState('place-retry', { level: 1 })}</div>`);
     main.querySelector('#place-retry').addEventListener('click', () => placePage({ params, signal }));
     return;
   }
@@ -152,12 +177,17 @@ export async function placePage({ params, signal }) {
     p_sort: 'relevance',
   };
 
-  // Browse chips: only the places/categories that currently have live listings.
+  // Browse chips: only the places/categories that currently have live listings
+  // (a skeleton holds their place meanwhile, and goes if there are none).
   const browse = main.querySelector('#place-browse');
+  mount(browse, skeleton(browseShapes(loc ? 1 : 2)));
+  browse.hidden = false;
+  const noBrowse = () => { mount(browse, ''); browse.hidden = true; };
   const browseTask = (async () => {
     if (loc) {
       const cats = await rpc('browse_city_categories', { p_location_id: loc.id }, { signal });
-      if (signal.aborted || !cats.length) return;
+      if (signal.aborted) return;
+      if (!cats.length) { noBrowse(); return; }
       mount(browse, chipGroup('place-cats', 'layout-grid', t('place.categoriesTitle'), [
         chip({ href: cityHref, label: t('place.allCategories'), count: sum(cats), current: !cat,
           look: { icon: 'layout-grid', tone: 'tone-brand' } }),
@@ -171,7 +201,7 @@ export async function placePage({ params, signal }) {
       const cats = data?.categories || [];
       const top = cats.slice(0, 4).map((c) => c.name).join(', ');
       if (top) description = t('place.descArea', { area: areaName, categories: top });
-      if (!cities.length && !cats.length) return;
+      if (!cities.length && !cats.length) { noBrowse(); return; }
       const filterKey = isProvince ? 'province' : 'region';
       mount(browse, html`
         ${cities.length ? chipGroup('place-cities', 'map-pin', t('place.citiesTitle'), [
@@ -183,7 +213,7 @@ export async function placePage({ params, signal }) {
             label: c.name, count: countOf(c), look: categoryLook(c) }))) : ''}`);
     }
     browse.hidden = false;
-  })().catch((err) => { if (!signal.aborted) console.error(err); });
+  })().catch((err) => { if (!signal.aborted) { console.error(err); noBrowse(); } });
 
   const results = await showResults(main.querySelector('#results'), args, { signal, empty });
   if (signal.aborted) return;

@@ -5,13 +5,55 @@
    + Marketplace browsing (category strip, provinces by island group).
    Mobile-first · CSS only · Outfit + Inter (self-hosted in /assets/fonts) · no external requests.
    Icons: Lucide (ISC licence), inline SVG from components/icons.js (class .i).
-   Sections 1-25 are the approved design; 26+ are what the real site needs on top
-   (mount points, forms, states, combobox) and the page sections of the real pages (33-38).
    The public site loads ONLY this file. The admin loads base.css + admin.css instead.
+
+   Contents
+     1. Fonts (+ metric-matched fallback faces)
+     2. Tokens
+     3. Base
+     4. Icons
+     5. Sections + section headers
+     6. Buttons + text links
+     7. Badges, status, chips, tags
+     8. Colour icon tiles ("squircles")
+     9. Brand + header
+    10. Dark surfaces (home hero, business header, place header)
+    11. Home hero (with the preview card)
+    12. Category strip
+    13. Browse by category
+    14. No-photo cover art, frosted
+    15. Featured business cards
+    16. Row cards
+    17. Browse by province
+    18. How it works
+    19. Call to action
+    20. Footer
+    21. Floating bottom bars (phones)
+    22. Business page — dark header (with photos and contact actions)
+    23. Business page — details
+    24. Small phones (under 360px)
+    25. Motion preferences
+    PORT ADDITIONS
+    26. App shell: mount points, sticky footer, focus, setup banner
+    27. Utilities and text
+    28. Loading, empty and error states
+    29. Form controls
+    30. Place search combobox
+    31. Directory
+    32. Results list
+    33. Place pages
+    34. Info pages
+    35. Not found
+    MOTION AND LOADING
+    36. Motion: page transitions, touch press, reveal on scroll
+    37. Skeletons
+   Sections 1-25 are the approved design, including the pieces real data needs (photos,
+   badges, the loading shell); 26-35 are what the single-page app adds on top; 36-37 are the
+   motion layer (lib/motion.js) and the loading skeletons.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Fonts — Outfit for display, Inter for body and UI
+   1. Fonts — Outfit for display, Inter for body and UI, plus metric-matched fallbacks
    -------------------------------------------------------------------------- */
 @font-face {
   font-family: "Outfit";
@@ -26,6 +68,68 @@
   font-weight: 200 900;
   font-style: normal;
   font-display: swap;
+}
+
+/* Fallback faces: local Arial (or its metric twins Liberation Sans / Arimo) resized to the web
+   font, so text keeps its size and line breaks while the web font loads (font-display: swap) and
+   barely moves when it swaps in. Measured in Edge at 1000px with canvas measureText: size-adjust
+   = average glyph width of site copy (weighted by how much text uses each weight) / Arial's; the
+   overrides are the web font's ascent/descent divided by size-adjust (both fonts have no line gap,
+   Arial has 3.3%). Regular faces cover weights up to 500, bold faces 600 and up.
+     Inter  400-500: 48.65 / Arial 45.62 = 106.62%; 600-800: 49.48 / Arial Bold 48.76 = 101.48%
+     Outfit 400:     44.46 / Arial 45.62 =  97.45%; 650-800: 45.91 / Arial Bold 48.76 =  94.15%
+     ascent / descent at 100px: Inter 96.9 / 24.1, Outfit 100 / 26
+   unicode-range = the characters in each woff2 file, so a character the web font lacks still
+   falls through to the system fonts. Re-measure if a font file changes. */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
+  font-weight: 100 500;
+  size-adjust: 106.62%;
+  ascent-override: 90.88%;
+  descent-override: 22.60%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
+    U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2002, U+2009, U+200B,
+    U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+FEFF;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold");
+  font-weight: 600 900;
+  size-adjust: 101.48%;
+  ascent-override: 95.48%;
+  descent-override: 23.75%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
+    U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2002, U+2009, U+200B,
+    U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+FEFF;
+}
+@font-face {
+  font-family: "Outfit Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
+  font-weight: 100 500;
+  size-adjust: 97.45%;
+  ascent-override: 102.61%;
+  descent-override: 26.68%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0102, U+0131, U+0152-0153, U+02BC, U+02C6,
+    U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Outfit Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold");
+  font-weight: 600 900;
+  size-adjust: 94.15%;
+  ascent-override: 106.22%;
+  descent-override: 27.62%;
+  line-gap-override: 0%;
+  unicode-range: U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0102, U+0131, U+0152-0153, U+02BC, U+02C6,
+    U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 
 /* --------------------------------------------------------------------------
@@ -100,8 +204,8 @@
   --c2: var(--teal-700);
 
   /* Type */
-  --font-display: "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-body: "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --fs-11: .6875rem;
   --fs-12: .75rem;
   --fs-13: .8125rem;
@@ -218,7 +322,7 @@ main { display: block; background: var(--page-bg); }
 [hidden] { display: none !important; }   /* components set display; the attribute must still win */
 img { display: block; max-width: 100%; height: auto; }
 
-h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 700;
@@ -226,7 +330,7 @@ h1, h2, h3 {
 }
 p { text-wrap: pretty; }
 a { color: inherit; text-decoration: none; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 address { font-style: normal; }
 table { border-collapse: separate; border-spacing: 0; }
 .list-reset { list-style: none; margin: 0; padding: 0; }
@@ -263,8 +367,6 @@ table { border-collapse: separate; border-spacing: 0; }
   box-shadow: var(--shadow-md);
 }
 .skip-link:focus { top: 12px; }
-
-.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 .container {
   width: 100%;
@@ -453,9 +555,11 @@ table { border-collapse: separate; border-spacing: 0; }
 }
 .btn--dark:hover { background: var(--teal-800); }
 
+/* Full width (package cards) */
+.btn--block { width: 100%; }
+
 /* Disabled (e.g. while results load) */
-.btn:disabled,
-.btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; filter: none; transform: none; box-shadow: none; }
+.btn:disabled { opacity: .55; cursor: not-allowed; filter: none; transform: none; box-shadow: none; }
 
 /* Text link with arrow ("View all", "Message us") */
 .link-arrow {
@@ -507,6 +611,12 @@ table { border-collapse: separate; border-spacing: 0; }
   box-shadow: inset 0 0 0 1px rgba(111, 214, 211, .3);
 }
 .badge--category .i { color: var(--teal-300); }
+/* "Sample" (demo listing) on light surfaces */
+.badge--sample {
+  color: var(--gray-700);
+  background: var(--gray-100);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
 
 /* Status pill: Open now / Closed now */
 .status {
@@ -639,32 +749,21 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 .brand__biz { color: var(--mango-400); }
 
-/* Logo mark: two linked rings on a teal tile ("linked together") */
-.brand__mark {
-  position: relative;
+/* Logo mark: inline SVG from components/layout.js logoMark() (brand link, and the home page's
+   "How it works" chat illustration), the same drawing as /assets/img/logo-mark.svg (two
+   interlinked rings on a teal tile). The tile, rings and inner rim are in the SVG; only the
+   size and the teal glow live here. */
+.brand__logomark {
+  display: block;
   flex: none;
   width: 28px;
   height: 28px;
   border-radius: var(--r-sm);
-  background: linear-gradient(140deg, var(--teal-400) 0%, var(--teal-700) 72%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .35),
-    inset 0 0 0 1px rgba(255, 255, 255, .12),
-    0 0 18px -4px rgba(47, 193, 192, .75);
+  box-shadow: 0 0 18px -4px rgba(47, 193, 192, .75);
 }
-.brand__mark::before,
-.brand__mark::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  transform: translateY(-50%);
-}
-.brand__mark::before { left: 5px; }
-.brand__mark::after { right: 5px; border-color: var(--mango-300); }
+
+/* Logo image (config.brand.logoUrl) instead of the text wordmark, on the dark header/footer */
+.brand__logo { display: block; width: auto; height: 32px; max-width: 168px; }
 
 .header {
   position: sticky;
@@ -673,6 +772,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   color: var(--on-dark);
   background: var(--chrome);
   box-shadow: 0 1px 0 rgba(255, 255, 255, .08);
+  transition: background-color 240ms var(--ease), box-shadow 240ms var(--ease);
 }
 .header__inner {
   display: flex;
@@ -697,7 +797,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 .nav a[aria-current="page"] { color: #fff; background: rgba(47, 193, 192, .14); }
 
 /* Phones: compact CTA (the tab bar handles navigation, so no menu button) */
-.header__cta { margin-left: auto; padding: 0 14px; font-size: var(--fs-13); }
+.header__cta { margin-left: auto; padding: 0 14px; font-size: var(--fs-13); transform-origin: right center; }
 .header__cta .i { display: none; }
 
 /* Frosted glass only where it is cheap: desktop (phones get the near-opaque --chrome) */
@@ -712,6 +812,17 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .header__cta { padding: 0 18px; font-size: var(--fs-15); }
   .header__cta .i { display: inline-block; }
 }
+
+/* Compact look once the page is scrolled (.is-compact, set by lib/motion.js from a top sentinel).
+   Visual only: the layout height never changes (the category strip sticks under it). */
+.header .brand { transform-origin: left center; transition: transform 240ms var(--ease); }
+.header.is-compact {
+  background: rgba(8, 12, 23, .98);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .1), 0 10px 28px -14px rgba(0, 0, 0, .7);
+}
+.header.is-compact .brand { transform: scale(.92); }
+.header.is-compact .header__cta { transform: scale(.94); }
+.header.is-compact .header__cta:active { transform: scale(.94) translateY(1px); }
 
 /* --------------------------------------------------------------------------
    10. Dark surfaces (home hero, business header, place header): base, mesh glow, grid lines
@@ -1009,27 +1120,6 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   font-size: var(--fs-13);
   color: var(--on-dark-2);
 }
-.pv__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
-.pv__btn {
-  --icon: 15px;
-  --icon-stroke: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  border-radius: var(--r-md);
-  font-size: var(--fs-13);
-  font-weight: 600;
-  color: #fff;
-  background: rgba(255, 255, 255, .06);
-  border: 1px solid rgba(255, 255, 255, .12);
-}
-.pv__btn--call {
-  color: var(--on-mango);
-  border-color: transparent;
-  background: var(--grad-mango);
-}
 .pv__query {
   --icon: 16px;
   position: absolute;
@@ -1089,6 +1179,16 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .pv__pill { right: -56px; }
 }
 
+/* Real data in the hero: the accent never breaks; badges and an uploaded photo on the preview card */
+.hero__accent { white-space: nowrap; }
+/* No listing to preview: the search column takes the full width */
+@media (min-width: 1024px) {
+  .hero__inner:has(> .hero__visual[hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
+.pv__badges { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+.pv__cover .pv__badges .badge { position: static; }
+.pv__cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
 /* --------------------------------------------------------------------------
    12. Category strip — sticky under the header, snap scroller
    -------------------------------------------------------------------------- */
@@ -1101,6 +1201,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   box-shadow: 0 8px 18px -16px rgba(16, 24, 40, .45);
 }
 .catbar__list {
+  position: relative;   /* holds the sliding indicator, so it scrolls with the items */
   display: flex;
   gap: var(--s-1);
   padding: 0 max(var(--gutter), calc((100% - var(--container)) / 2));
@@ -1154,6 +1255,24 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 .catbar__item[aria-current]::after { transform: scaleX(1); background: var(--teal-700); }
 .catbar__item:focus-visible { outline-offset: -4px; border-radius: var(--r-sm); }
 
+/* Sliding indicator (lib/motion.js): one underline per strip, placed with --ind-x/w. Until it is
+   placed (or without JS) the current item keeps its own underline. */
+.catbar__list.has-ind::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--ind-w) - 24px);   /* the item's own underline is inset 12px each side */
+  height: 2px;
+  border-radius: 2px;
+  background: var(--teal-700);
+  transform: translateX(calc(var(--ind-x) + 12px));
+  pointer-events: none;
+}
+.catbar__list.has-ind .catbar__item[aria-current]::after { transform: scaleX(0); }
+.catbar__list.ind-anim::before { transition: transform 260ms var(--ease), width 260ms var(--ease); }
+
 @media (hover: hover) {
   .catbar__item:hover .i { transform: translateY(-2px); }
 }
@@ -1200,7 +1319,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   border-radius: var(--r-lg);
   text-align: center;
   color: var(--gray-700);
-  transition: background-color var(--dur) var(--ease);
+  transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
 .cat__label {
   font-size: var(--fs-12);
@@ -1209,8 +1328,12 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   text-wrap: balance;
 }
 .cat:hover .cat__label { color: var(--text); }
-@media (hover: hover) {
-  .cat:hover .squircle { transform: translateY(-3px) rotate(-4deg); }
+/* Hover lifts are for mouse pointers only (sections 15, 16 and 34 too) */
+@media (hover: hover) and (pointer: fine) {
+  .cat:hover .squircle {
+    transform: translateY(-3px) rotate(-4deg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -3px 0 rgba(0, 0, 0, .13), 0 14px 20px -10px var(--c2);
+  }
 }
 @media (min-width: 600px) {
   .cat-panel { padding: var(--s-6) var(--s-4) var(--s-4); }
@@ -1226,7 +1349,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 
 /* --------------------------------------------------------------------------
-   14. No-photo cover art (tone gradient + white icon), photo stand-in, frosted
+   14. No-photo cover art (tone gradient + white icon), frosted
    -------------------------------------------------------------------------- */
 .cover {
   position: relative;
@@ -1296,67 +1419,6 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   transition: transform .45s var(--ease);
 }
 .cover__sticker .i { width: 40px; height: 40px; }
-
-/* CSS-only "photo" stand-in: Taal Lake from the ridge */
-.cover--photo {
-  background-color: #6F97A6;
-  background-image:
-    radial-gradient(70% 45% at 78% 6%, rgba(255, 236, 205, .95) 0%, rgba(255, 236, 205, 0) 70%),
-    linear-gradient(180deg, #E9C79C 0%, #E8D4BA 20%, #CCD8D4 38%, #A9C3C9 47%, #8DB0BB 49.5%, #78A0AE 56%, #608B9B 70%, #4A7484 100%);
-}
-.cover--photo::before {
-  /* lake shimmer */
-  top: 50%;
-  background-image: repeating-linear-gradient(180deg, rgba(255, 255, 255, .1) 0 1px, transparent 1px 5px);
-  background-size: auto;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 70%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 70%, transparent 100%);
-}
-.cover--photo::after {
-  /* vignette + warm light leak */
-  inset: 0;
-  height: auto;
-  z-index: 3;
-  background:
-    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(10, 20, 22, .38) 100%),
-    linear-gradient(180deg, rgba(255, 190, 120, .1), transparent 40%);
-}
-.ph { position: absolute; display: block; }
-.ph--range {
-  left: -4%;
-  right: -4%;
-  top: 30%;
-  height: 21%;
-  background: linear-gradient(180deg, #9FB1B8 0%, #8EA4AD 100%);
-  clip-path: polygon(0 100%, 0 72%, 7% 58%, 14% 64%, 22% 42%, 30% 52%, 38% 34%, 47% 46%, 55% 38%, 63% 50%, 72% 40%, 81% 56%, 90% 48%, 100% 60%, 100% 100%);
-  opacity: .92;
-}
-.ph--island {
-  left: 30%;
-  width: 40%;
-  top: 44.5%;
-  height: 10%;
-  background: linear-gradient(180deg, #637F72 0%, #4B675D 100%);
-  clip-path: polygon(0 100%, 14% 70%, 30% 42%, 40% 22%, 46% 30%, 52% 18%, 60% 34%, 72% 52%, 86% 74%, 100% 100%);
-}
-.ph--haze {
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 30%, rgba(255, 244, 228, .22) 46%, rgba(255, 255, 255, 0) 56%);
-}
-.ph--ridge {
-  left: -2%;
-  right: -2%;
-  bottom: 0;
-  z-index: 2;
-  height: 40%;
-  background:
-    radial-gradient(14% 22% at 8% 26%, #2B4733 0 98%, transparent 100%),
-    radial-gradient(12% 20% at 20% 30%, #2E4B35 0 98%, transparent 100%),
-    radial-gradient(10% 18% at 31% 40%, #30503A 0 98%, transparent 100%),
-    linear-gradient(180deg, #2F4C37 0%, #1F3326 100%);
-  clip-path: polygon(0 18%, 7% 12%, 15% 20%, 24% 24%, 34% 36%, 46% 50%, 60% 60%, 74% 66%, 88% 70%, 100% 72%, 100% 100%, 0 100%);
-}
 
 /* Frosted variant for dark headers: deep tone, grid lines, rings, glass tile */
 .cover--frosted {
@@ -1457,7 +1519,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
-  transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .biz-card__media {
   aspect-ratio: 16 / 10;
@@ -1466,6 +1528,8 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 /* A real uploaded photo (rendered by JS) fills the same frame */
 .biz-card__media > img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+/* A real photo: neutral fill while it loads */
+.biz-card__media:not(.cover) { overflow: hidden; background: var(--gray-100); }
 .biz-card__badges {
   position: absolute;
   z-index: 4;
@@ -1505,6 +1569,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text);
+  overflow-wrap: anywhere;   /* an owner's very long word breaks instead of widening the card */
 }
 .biz-card__desc {
   display: -webkit-box;
@@ -1532,7 +1597,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .biz-card__foot { flex-direction: column; align-items: flex-start; }
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .biz-card:hover { transform: translateY(-4px); box-shadow: var(--glow-hover); border-color: rgba(20, 163, 168, .35); }
   .biz-card:hover .cover__sticker { transform: rotate(0deg) scale(1.06); }
 }
@@ -1573,7 +1638,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-xs);
-  transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s var(--ease);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .row-card__body { flex: 1; min-width: 0; }
 .row-card__cat { margin-bottom: 2px; font-size: var(--fs-13); font-weight: 600; color: var(--text-3); }
@@ -1582,6 +1647,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   line-height: 1.25;
   letter-spacing: -0.015em;
   color: var(--text);
+  overflow-wrap: anywhere;   /* as .biz-card__title */
 }
 .row-card__desc {
   display: -webkit-box;
@@ -1612,7 +1678,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 @media (min-width: 600px) {
   .row-card__chev { display: grid; }
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .row-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
   .row-card:hover .row-card__chev { color: #fff; background: var(--teal-700); transform: translateX(2px); }
 }
@@ -2132,8 +2198,10 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 /* Keep the end of the page clear of the bar (0 from 960px, where the bars are hidden) */
 .has-tabbar,
 .has-dock { padding-bottom: var(--bar-space); }
+/* The tab bar shows only on routes that ask for it (app.js sets body.has-tabbar) */
+body:not(.has-tabbar) .tabbar { display: none; }
 
-.tabbar__list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabbar__list { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* tabs paint above the indicator */
 .tab {
   --icon: 21px;
   display: flex;
@@ -2166,6 +2234,23 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   background: rgba(47, 193, 192, .18);
   box-shadow: inset 0 0 0 1px rgba(111, 214, 211, .32);
 }
+/* Sliding indicator (lib/motion.js): one pill per bar, placed with --ind-x/y/w/h, that copies the
+   current tab's pill. Until it is placed (or without JS) the current tab keeps its own pill. */
+.tabbar.has-ind::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--ind-w);
+  height: var(--ind-h);
+  border-radius: var(--r-pill);
+  background: rgba(47, 193, 192, .18);
+  box-shadow: inset 0 0 0 1px rgba(111, 214, 211, .32);
+  transform: translate(var(--ind-x), var(--ind-y));
+  pointer-events: none;
+}
+.tabbar.has-ind .tab[aria-current="page"] .tab__icon { background: transparent; box-shadow: none; }
+.tabbar.ind-anim::before { transition: transform 260ms var(--ease), width 260ms var(--ease); }
 
 /* One equal column per contact button the business has (Call only → full width) */
 .dock { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding-inline: 6px; }
@@ -2350,6 +2435,76 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .biz-cover { aspect-ratio: 16 / 11; }
 }
 
+/* Share is a <button> (copy link / share sheet): same look as the link tiles */
+button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit; text-align: center; cursor: pointer; }
+
+/* Six contact tiles (Email present): stay tiles, so no chip wraps alone onto a new row.
+   Phones keep the design's two rows of three; from 640px they make one even row of six. */
+@media (min-width: 640px) {
+  .actions__more:has(> li:nth-child(6)) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); flex-basis: 100%; }
+  .actions__more:has(> li:nth-child(6)) .act {
+    --icon: 19px;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 64px;
+    padding: 8px 2px;
+    border-radius: var(--r-lg);
+    font-size: var(--fs-12);
+  }
+}
+
+/* Photos: a swipe strip at every width (full-bleed on phones, the header's right column from 1024px).
+   The 4px block padding keeps the focus ring of a photo link inside the scroller's clip. */
+.biz-gallery { min-width: 0; }
+.gallery {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 86%;
+  gap: 10px;
+  margin: -4px calc(var(--gutter) * -1);
+  padding: 4px var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+.gallery::-webkit-scrollbar { display: none; }
+.gallery:has(> .gallery-item:only-child) { grid-auto-columns: 100%; }
+.gallery-item {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-xl);
+  scroll-snap-align: start;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--line-dark-2);
+}
+.gallery-item img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-hint {
+  --icon: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--s-2);
+  font-size: var(--fs-13);
+  color: var(--on-dark-2);
+}
+/* Mouse users get a thin scrollbar (touch users swipe) */
+@media (hover: hover) and (pointer: fine) {
+  .gallery { padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
+}
+/* Tablets: the header is one wide column, so show about two photos at a time */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .gallery { grid-auto-columns: 58%; }
+  .gallery-item:only-child { aspect-ratio: 16 / 9; }
+}
+@media (min-width: 1024px) {
+  .gallery { margin-inline: -4px; padding-inline: 4px; scroll-padding-inline: 4px; grid-auto-columns: 88%; }
+  .gallery:has(> .gallery-item:only-child) { grid-auto-columns: 100%; }
+  .gallery-item { border-radius: var(--r-2xl); }
+}
+
 /* --------------------------------------------------------------------------
    23. Business page — details
    -------------------------------------------------------------------------- */
@@ -2513,6 +2668,18 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .biz-side { position: sticky; top: calc(var(--header-h) + 24px); }
 }
 
+/* Opening hours: closed days, and the owner's own note above the time-zone note */
+.hours__closed { color: var(--text-3); }
+.note + .note { margin-top: var(--s-2); padding-top: 0; border-top: 0; }
+.note--owner { align-items: flex-start; color: var(--text-2); }
+.note--owner .i { margin-top: 2px; }
+
+/* "This is a SAMPLE listing" above the details */
+.biz-notice { margin-bottom: var(--s-4); }
+@media (min-width: 1024px) {
+  .biz-notice { margin-bottom: var(--s-5); }
+}
+
 /* --------------------------------------------------------------------------
    24. Small phones (under 360px): tighten the few rows that would overflow
    -------------------------------------------------------------------------- */
@@ -2539,19 +2706,27 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   }
   .biz-card:hover, .row-card:hover, .cat:hover .squircle, .catbar__item:hover .i { transform: none; }
   .biz-card:hover .cover__sticker { transform: rotate(-6deg); }
+  .header.is-compact .brand,
+  .header.is-compact .header__cta { transform: none; }
+  .header.is-compact .header__cta:active { transform: translateY(1px); }   /* the plain .btn press */
 }
 
 /* ==========================================================================
-   PORT ADDITIONS — what the real single-page app needs on top of the design
+   PORT ADDITIONS (26-35) — what the real single-page app needs on top of the design:
+   shell, utilities, states, form controls, the place combobox and its own pages.
+   Real-data pieces of the design's own components live in their design sections.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   26. App shell: mount points, sticky footer, setup banner
+   26. App shell: mount points, sticky footer, focus, setup banner
    -------------------------------------------------------------------------- */
 /* index.html mounts the header and footer into wrappers; display: contents lets the sticky
    header (and the fixed tab bar inside the footer mount) behave as if they were in <body>. */
 #site-header,
 #site-footer { display: contents; }
+/* Before app.js draws the header, hold its space and colour, so the page does not jump down
+   64px when it arrives */
+#site-header:empty { display: block; height: var(--header-h); background: var(--chrome); }
 
 body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 main { flex: 1 0 auto; }
@@ -2559,11 +2734,6 @@ main { flex: 1 0 auto; }
 main:focus { outline: none; }
 /* The router focuses the new page's h1 (tabindex=-1) for screen-reader users */
 h1[tabindex="-1"]:focus { outline: none; }
-
-select, textarea { font: inherit; color: inherit; }
-
-/* The tab bar shows only on routes that ask for it (app.js sets body.has-tabbar) */
-body:not(.has-tabbar) .tabbar { display: none; }
 
 /* Not-configured / demo notice: above the sticky header, scrolls away */
 .setup-banner {
@@ -2578,33 +2748,13 @@ body:not(.has-tabbar) .tabbar { display: none; }
   background: var(--mango-300);
 }
 
-/* Logo image (config.brand.logoUrl) instead of the text wordmark, on the dark header/footer */
-.brand__logo { display: block; width: auto; height: 32px; max-width: 168px; }
 
 /* --------------------------------------------------------------------------
    27. Utilities and text
    -------------------------------------------------------------------------- */
 .muted { color: var(--text-2); }
-.small { font-size: var(--fs-14); }
-.prewrap { white-space: pre-line; }
-.text-link {
-  --icon: 16px;
-  --icon-stroke: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-weight: 600;
-  color: var(--teal-700);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  border-radius: var(--r-xs);
-}
-.text-link:hover { color: var(--teal-800); }
 /* Plain links inside running text are underlined so they never rely on colour alone */
 main p a:not([class]),
-.prose li a:not([class]),
 .info-faq__a a:not([class]) {
   color: var(--teal-700);
   font-weight: 500;
@@ -2614,7 +2764,6 @@ main p a:not([class]),
   border-radius: 2px;
 }
 main p a:not([class]):hover,
-.prose li a:not([class]):hover,
 .info-faq__a a:not([class]):hover { color: var(--teal-800); }
 
 .notice {
@@ -2630,6 +2779,9 @@ main p a:not([class]):hover,
 
 /* Plain content pages (directory, place, info): page padding and a readable width */
 .page { padding-block: var(--s-8) var(--section-y); }
+/* A page that is only a message (not found, error) in place of a full-page skeleton: a screen
+   tall, so the footer stays below the fold instead of jumping up into view when it replaces it */
+.page--full { min-height: calc(100vh - var(--header-h)); min-height: calc(100dvh - var(--header-h)); }
 .narrow { max-width: calc(780px + var(--gutter) * 2); }
 .page h1 {
   font-size: var(--fs-h2);
@@ -2643,13 +2795,7 @@ main p a:not([class]):hover,
 .prose { color: var(--gray-700); }
 .prose > * + * { margin-top: 1em; }
 .prose h2 { margin-top: 1.75em; font-size: var(--fs-20); line-height: 1.25; letter-spacing: -0.02em; color: var(--text); }
-.prose h3 { margin-top: 1.5em; font-size: var(--fs-18); color: var(--text); }
-.prose h1 + * { margin-top: var(--s-5); }
-.prose ul,
-.prose ol { padding-left: 1.3em; }
-.prose li + li { margin-top: .4em; }
-.prose p,
-.prose li { max-width: 68ch; }
+.prose p { max-width: 68ch; }
 .prose strong { color: var(--text); }
 
 /* --------------------------------------------------------------------------
@@ -2716,25 +2862,10 @@ main p a:not([class]):hover,
   color: var(--text);
 }
 
-/* Loading inside a dark header (business and place pages): the page does not flash light then dark */
-.biz-hero--loading .loading,
-.place-hero--loading .loading { color: var(--on-dark-2); }
-.biz-hero--loading .spinner,
-.place-hero--loading .spinner { border-color: rgba(255, 255, 255, .14); border-top-color: var(--teal-300); }
-
 /* --------------------------------------------------------------------------
-   29. Buttons: sizes
+   29. Form controls (directory sort select, 404 search)
    -------------------------------------------------------------------------- */
-.btn--sm { min-height: 44px; padding: 0 14px; font-size: var(--fs-14); }
-.btn--block { width: 100%; }
-.btn--ghost { background: transparent; box-shadow: none; }
-
-/* --------------------------------------------------------------------------
-   30. Form controls (sort select, 404 search and any other form)
-   -------------------------------------------------------------------------- */
-.field { display: grid; gap: 6px; margin-bottom: var(--s-4); }
 .field-label { font-size: var(--fs-14); font-weight: 600; line-height: 1.3; color: var(--text); }
-.field-hint { font-size: var(--fs-13); color: var(--text-2); }
 .input {
   display: block;
   width: 100%;
@@ -2753,7 +2884,6 @@ main p a:not([class]):hover,
 .input::placeholder { color: var(--gray-500); opacity: 1; }
 .input:hover { border-color: #AEB8C3; }
 .input:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--teal-600); }
-.input:disabled { color: var(--text-3); background-color: var(--gray-100); border-color: var(--line); cursor: not-allowed; box-shadow: none; }
 select.input {
   -webkit-appearance: none;
   appearance: none;
@@ -2765,13 +2895,9 @@ select.input {
   background-position: right 14px center;
   background-size: 16px 16px;
 }
-select.input:disabled { opacity: 1; }
-textarea.input { min-height: 120px; resize: vertical; }
-input[type="checkbox"],
-input[type="radio"] { width: 20px; height: 20px; margin: 0; accent-color: var(--teal-700); }
 
 /* --------------------------------------------------------------------------
-   31. Place search combobox (components/place-search.js): light and hero (dark)
+   30. Place search combobox (components/place-search.js): light and hero (dark)
    -------------------------------------------------------------------------- */
 .combo { position: relative; }
 .combo-list {
@@ -2865,127 +2991,12 @@ input[type="radio"] { width: 20px; height: 20px; margin: 0; accent-color: var(--
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .combo-list li[aria-selected="true"] .combo-icon { color: #fff; background: var(--teal-700); border-color: var(--teal-700); }
-/* The dark hero list, should the home search turn the icons on */
-.search .combo-icon { color: var(--teal-300); background: rgba(47, 193, 192, .12); border-color: rgba(111, 214, 211, .3); }
-.search .combo-list li[aria-selected="true"] .combo-icon { color: var(--ink-900); background: var(--teal-300); border-color: var(--teal-300); }
-
-/* --------------------------------------------------------------------------
-   32. Home: hero preview from real data, cards from real data
-   -------------------------------------------------------------------------- */
-.hero__accent { white-space: nowrap; }
-/* No listing to preview: the search column takes the full width */
-@media (min-width: 1024px) {
-  .hero__inner:has(> .hero__visual[hidden]) { grid-template-columns: minmax(0, 1fr); }
-}
-.pv__badges { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; }
-.pv__cover .pv__badges .badge { position: static; }
-.pv__cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-
-/* A real photo: neutral fill while it loads */
-.biz-card__media:not(.cover) { overflow: hidden; background: var(--gray-100); }
-/* "Sample" (demo listing) on light surfaces */
-.badge--sample {
-  color: var(--gray-700);
-  background: var(--gray-100);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
 
 /* ==========================================================================
-   33. Business page: what the real data needs on top of the design
-   (pages/business.js). Loading shell height, photo gallery, Share as a <button>,
-   closed days, the owner's hours note and the sample notice.
-   ========================================================================== */
-
-/* Loading: the dark header shell (section 28 colours it) */
-.biz-hero--loading .loading { min-height: 280px; }
-
-/* Share is a <button> (copy link / share sheet): same look as the link tiles */
-button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit; text-align: center; cursor: pointer; }
-
-/* Six contact tiles (Email present): stay tiles, so no chip wraps alone onto a new row.
-   Phones keep the design's two rows of three; from 640px they make one even row of six. */
-@media (min-width: 640px) {
-  .actions__more:has(> li:nth-child(6)) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); flex-basis: 100%; }
-  .actions__more:has(> li:nth-child(6)) .act {
-    --icon: 19px;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 64px;
-    padding: 8px 2px;
-    border-radius: var(--r-lg);
-    font-size: var(--fs-12);
-  }
-}
-
-/* Photos: a swipe strip at every width (full-bleed on phones, the header's right column from 1024px).
-   The 4px block padding keeps the focus ring of a photo link inside the scroller's clip. */
-.biz-gallery { min-width: 0; }
-.gallery {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 86%;
-  gap: 10px;
-  margin: -4px calc(var(--gutter) * -1);
-  padding: 4px var(--gutter);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--gutter);
-  scrollbar-width: none;
-}
-.gallery::-webkit-scrollbar { display: none; }
-.gallery:has(> .gallery-item:only-child) { grid-auto-columns: 100%; }
-.gallery-item {
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-xl);
-  scroll-snap-align: start;
-  background: rgba(255, 255, 255, .06);
-  border: 1px solid var(--line-dark-2);
-}
-.gallery-item img { width: 100%; height: 100%; object-fit: cover; }
-.gallery-hint {
-  --icon: 15px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: var(--s-2);
-  font-size: var(--fs-13);
-  color: var(--on-dark-2);
-}
-/* Mouse users get a thin scrollbar (touch users swipe) */
-@media (hover: hover) and (pointer: fine) {
-  .gallery { padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
-}
-/* Tablets: the header is one wide column, so show about two photos at a time */
-@media (min-width: 640px) and (max-width: 1023px) {
-  .gallery { grid-auto-columns: 58%; }
-  .gallery-item:only-child { aspect-ratio: 16 / 9; }
-}
-@media (min-width: 1024px) {
-  .gallery { margin-inline: -4px; padding-inline: 4px; scroll-padding-inline: 4px; grid-auto-columns: 88%; }
-  .gallery:has(> .gallery-item:only-child) { grid-auto-columns: 100%; }
-  .gallery-item { border-radius: var(--r-2xl); }
-}
-
-/* Opening hours: closed days, and the owner's own note above the time-zone note */
-.hours__closed { color: var(--text-3); }
-.note + .note { margin-top: var(--s-2); padding-top: 0; border-top: 0; }
-.note--owner { align-items: flex-start; color: var(--text-2); }
-.note--owner .i { margin-top: 2px; }
-
-/* "This is a SAMPLE listing" above the details */
-.biz-notice { margin-bottom: var(--s-4); }
-@media (min-width: 1024px) {
-  .biz-notice { margin-bottom: var(--s-5); }
-}
-
-/* ==========================================================================
-   34. Directory (/directory and /search): pages/directory.js
+   31. Directory (/directory and /search): pages/directory.js
    Light page header with the search (what + where), the sticky category strip
    (section 12) as the category filter, then the results bar: count, removable
-   filter chips, sort. The list itself is section 35.
+   filter chips, sort. The list itself is section 32.
    ========================================================================== */
 
 /* Page header: light, with a faint teal glow and dot grid in the top corner.
@@ -3124,7 +3135,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 .dir-search__msg .i { margin-top: 1px; color: var(--off-dot); }
 
 /* Place suggestions on the light search: the list spans the whole search, like the dark one
-   in the home hero (place-kind icons: section 31) */
+   in the home hero (place-kind icons: section 30) */
 .dir-search .combo { position: static; }
 .dir-search .combo-list {
   top: calc(100% + 8px);
@@ -3259,7 +3270,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 .dir-empty__owner { margin-top: var(--s-4); }
 
 /* ==========================================================================
-   35. Results list (components/results.js), shared by the directory and the
+   32. Results list (components/results.js), shared by the directory and the
    place pages: count line, card grid, result cards, placeholders, "Load more"
    ========================================================================== */
 
@@ -3336,7 +3347,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   }
   .biz-card--result .cover__sticker .i { width: 22px; height: 22px; }
 }
-@media (max-width: 599px) and (hover: hover) {
+@media (max-width: 599px) and (hover: hover) and (pointer: fine) {
   .biz-card--result:hover { transform: translateY(-2px); }
 }
 
@@ -3359,9 +3370,9 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 }
 
 /* ==========================================================================
-   36. Place pages (pages/place.js): /<area>, /<area>/<city>, /<area>/<city>/<category>
+   33. Place pages (pages/place.js): /<area>, /<area>/<city>, /<area>/<city>/<category>
    A compact dark header (section 10 surface, section 22 dark crumbs), browse
-   chips with listing counts, the listings (section 35) and an owner note.
+   chips with listing counts, the listings (section 32) and an owner note.
    ========================================================================== */
 
 .place-hero { padding-bottom: var(--s-8); }
@@ -3387,9 +3398,6 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   line-height: 1.55;
   color: var(--on-dark-2);
 }
-
-/* Loading: the dark header shell (section 28 colours it) */
-.place-hero--loading .loading { min-height: 200px; }
 
 /* Desktop art on the right: the rings + glass tile of the frosted cover (section 14),
    with the category icon (or a map pin) in its tone. Decorative only. */
@@ -3546,7 +3554,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 }
 
 /* ==========================================================================
-   37. Info pages (pages/info.js): Packages, How it works / Contact, About,
+   34. Info pages (pages/info.js): Packages, How it works / Contact, About,
    FAQ, Terms, Privacy. A light page header (also used by the 404 page), then
    the page body. Reuses .eyebrow, .panel, .panel__head, .owner, .squircle,
    .btn, .link-arrow, .note, .prose and .empty-state.
@@ -3670,6 +3678,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-xs);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 /* The plan marked "highlighted" in the admin: teal-to-mango border, a little lift */
 .plan--highlight {
@@ -3680,6 +3689,11 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
     linear-gradient(var(--surface), var(--surface)) padding-box,
     linear-gradient(135deg, var(--teal-400), var(--mango-500)) border-box;
   box-shadow: var(--shadow-md);
+}
+/* Same lift as the cards (mouse pointers only); touch press: section 36 */
+@media (hover: hover) and (pointer: fine) {
+  .plan:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+  .plan--highlight:hover { box-shadow: var(--glow-hover); }
 }
 .plan__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .plan__name { font-size: var(--fs-20); line-height: 1.25; letter-spacing: -0.02em; }
@@ -3866,6 +3880,21 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 .info-faq__item[open] { border-color: var(--teal-200); box-shadow: var(--shadow-sm); }
+/* Answers slide open and closed (block-size to auto). Where the browser cannot animate to auto
+   they open at once; find-in-page still opens them. Section 25's *::before/*::after does not
+   match ::details-content, hence its own reduced-motion rule. */
+@supports (interpolate-size: allow-keywords) and selector(::details-content) {
+  .info-faq { interpolate-size: allow-keywords; }
+  .info-faq__item::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition: block-size 280ms var(--ease), content-visibility 280ms allow-discrete;
+  }
+  .info-faq__item[open]::details-content { block-size: auto; overflow-clip-margin: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .info-faq__item::details-content { transition: none; }
+}
 .info-faq__q {
   display: flex;
   align-items: center;
@@ -3907,7 +3936,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 }
 
 /* ==========================================================================
-   38. Not found (pages/notfound.js): the info page header (section 37), a
+   35. Not found (pages/notfound.js): the info page header (section 34), a
    directory search and quick links (linked tags, section 7)
    ========================================================================== */
 .info-404__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); margin-top: 6px; }
@@ -3923,4 +3952,134 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 .info-404__links { margin-top: var(--s-3); }
 @media (max-width: 359px) {
   .info-404__row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ==========================================================================
+   MOTION AND LOADING (36-37) — lib/motion.js and the skeleton builders in components/layout.js
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   36. Motion: page transitions, touch press, reveal on scroll (lib/motion.js).
+   The compact header is in section 9, the sliding indicators in 12 and 21, the card hover lifts
+   in 13, 15, 16 and 34, the FAQ slide in 34. Progressive enhancement: without the APIs, without
+   JS, and with prefers-reduced-motion: reduce, nothing moves and nothing is hidden (section 25
+   also forces every duration to .01ms there).
+   -------------------------------------------------------------------------- */
+
+/* Page transitions (View Transitions API, router.js + motion.js pageSwap): the page cross-fades
+   with a little rise; the header and the floating bars have their own names so they stay put.
+   Their new image is live, so the tab indicator slides inside it. */
+@media (prefers-reduced-motion: no-preference) {
+  .header { view-transition-name: kb-header; }
+  .tabbar { view-transition-name: kb-tabbar; }
+  .dock { view-transition-name: kb-dock; }
+  ::view-transition-old(root) { animation: kb-vt-out 160ms var(--ease) both; }
+  ::view-transition-new(root) { animation: kb-vt-in 220ms var(--ease) both; }
+  ::view-transition-old(kb-header),
+  ::view-transition-old(kb-tabbar):not(:only-child) { display: none; }
+  ::view-transition-new(kb-header),
+  ::view-transition-new(kb-tabbar):not(:only-child) { animation: none; }
+}
+@keyframes kb-vt-out { to { opacity: 0; } }
+@keyframes kb-vt-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Top sentinel for the compact header (section 9) */
+.scroll-sentinel { position: absolute; top: 0; left: 0; width: 1px; height: 8px; visibility: hidden; pointer-events: none; }
+
+/* Touch: cards press down while held (motion.js adds a passive touchstart so iOS applies :active) */
+@media (hover: none), (pointer: coarse) {
+  .biz-card:active,
+  .row-card:active,
+  .plan:has(.plan__cta:active) { transform: scale(.98); transition-duration: 90ms; }
+  .cat:active { transform: scale(.96); transition-duration: 90ms; }
+}
+
+/* Reveal on scroll: only with html.motion-ok (motion.js) and motion allowed, on screen.
+   .rv = waiting outside the viewport, .rv-in = fading up (--rv-i = stagger step, max 5). */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .motion-ok .rv { opacity: 0; transform: translateY(12px); }
+  .motion-ok .rv-in {
+    transition: opacity 360ms var(--ease), transform 360ms var(--ease);
+    transition-delay: calc(var(--rv-i, 0) * 40ms);
+  }
+}
+
+/* Reduced motion: no transforms on hover or press (section 25 covers the rest) */
+@media (prefers-reduced-motion: reduce) {
+  .plan:hover,
+  .biz-card:active,
+  .row-card:active,
+  .plan:has(.plan__cta:active),
+  .cat:active { transform: none; }
+}
+
+/* --------------------------------------------------------------------------
+   37. Skeletons: grey stand-ins in the shape of what is loading (layout.js skeleton()).
+   They reuse the real layout classes, so the content lands where the shapes were.
+   .sk-t = one line of the surrounding text style; .sk-box = a filled block.
+   The pulse is @keyframes sk-pulse, shared with the results list's own placeholders
+   (.biz-card--skeleton, section 32).
+   -------------------------------------------------------------------------- */
+.skeleton { --sk-fill: var(--gray-200); --sk-soft: var(--gray-100); pointer-events: none; }
+.skeleton .sk-t { display: flex; align-items: center; height: 1lh; }
+.skeleton .sk-t::before {
+  content: "";
+  width: var(--sk-w, 70%);
+  height: .62em;
+  border-radius: var(--r-pill);
+  background: var(--sk-fill);
+}
+.skeleton .sk-box {
+  color: transparent;
+  background: var(--sk-soft);
+  border-color: transparent;
+  box-shadow: none;
+}
+.skeleton .sk-box::before,
+.skeleton .sk-box::after { display: none; }
+.sk-w20 { --sk-w: 20%; } .sk-w30 { --sk-w: 30%; } .sk-w40 { --sk-w: 40%; } .sk-w50 { --sk-w: 50%; }
+.sk-w60 { --sk-w: 60%; } .sk-w70 { --sk-w: 70%; } .sk-w80 { --sk-w: 80%; } .sk-w90 { --sk-w: 90%; }
+.sk-w100 { --sk-w: 100%; }
+.skeleton .sk-t::before,
+.skeleton .sk-box { animation: sk-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton .sk-t::before,
+  .skeleton .sk-box { animation: none; }
+}
+
+/* Shapes that have no text to size them */
+.skeleton .sk-crumb { width: 220px; height: 44px; }
+.skeleton .sk-badge { width: 96px; }
+.skeleton .sk-pill { flex: none; width: 84px; height: 26px; border-radius: var(--r-pill); }
+.skeleton .sk-pill--wide { width: 120px; }
+.skeleton .eyebrow-chip.sk-box { width: 200px; height: 36px; vertical-align: top; }
+.skeleton .btn.sk-box { min-width: 0; }
+.skeleton .sk-meta { width: 170px; }
+.skeleton .sk-status { width: 210px; }
+.skeleton .sk-hours { height: 41px; }
+.skeleton .cat__label { display: block; width: 100%; height: 2lh; }
+.skeleton .cat__label .sk-t { justify-content: center; }
+.skeleton .place-chip.sk-box { display: flex; width: 132px; }
+.skeleton .prov.sk-row { padding-block: 0; }
+.skeleton .prov .sk-pill { width: 28px; height: 28px; }
+.skeleton .gallery-item.sk-box { border: 0; }
+.skeleton .biz-card__foot .sk-t { flex: 1 1 60%; align-self: stretch; }
+.skeleton .sk-tags { height: 44px; }
+.skeleton .sk-col { flex-direction: column; align-items: stretch; gap: 0; }
+.place-browse > .skeleton > div { display: grid; gap: var(--s-5); }   /* same gap as the groups it stands for */
+@media (min-width: 640px) and (max-width: 1023px), (min-width: 1280px) {
+  .skeleton .actions__main .btn { width: 136px; }
+  .skeleton .act { width: 108px; }
+}
+/* A line in a row (flex) fills the free space instead of collapsing */
+.skeleton :is(.panel__head, .place-hero__head, .plan__top, .plan__price, .info-checks li, .prov, .info-note) > .sk-t { flex: 1; min-width: 0; }
+/* The dark headers (business and place pages) */
+.skeleton .biz-hero,
+.skeleton .place-hero { --sk-fill: rgba(255, 255, 255, .12); --sk-soft: rgba(255, 255, 255, .06); }
+/* Lines that only phones (sk-phone) or only wider screens (sk-wide) get, where the text wraps differently */
+@media (min-width: 768px) {
+  .skeleton .sk-phone { display: none; }
+}
+@media (max-width: 767px) {
+  .skeleton .sk-wide { display: none; }
 }
