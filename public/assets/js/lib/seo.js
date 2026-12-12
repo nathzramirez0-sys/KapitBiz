@@ -1,6 +1,7 @@
 // Page titles, descriptions, Open Graph tags, canonical links and JSON-LD.
 import { config } from '../config.js';
 import { t } from '../i18n/index.js';
+import { trustedScript } from './trusted.js';
 
 function setMetaTag(attr, key, content) {
   let el = document.head.querySelector(`meta[${attr}="${key}"]`);
@@ -67,7 +68,9 @@ export function setPage({ title, fullTitle = false, description, path, image, ty
   let ld = document.getElementById('ld-json');
   if (jsonLd) {
     if (!ld) { ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'ld-json'; document.head.appendChild(ld); }
-    ld.textContent = JSON.stringify(jsonLd); // textContent: never parsed as HTML
+    // textContent: never parsed as HTML. A <script>'s text is a Trusted Types sink; the policy
+    // takes only valid JSON (trusted.js).
+    ld.textContent = trustedScript(JSON.stringify(jsonLd));
   } else {
     ld?.remove();
   }

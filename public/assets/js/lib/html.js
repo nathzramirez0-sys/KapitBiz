@@ -6,7 +6,11 @@
  *
  * Never build HTML with + or plain template strings from database values.
  * Links from the database must go through safeUrl() so "javascript:" links are dropped.
+ * Put the result into the page with mount() or append() only: they are the one way to the
+ * innerHTML / insertAdjacentHTML sinks (through the Trusted Types policy in trusted.js).
  */
+import { trustedHTML } from './trusted.js';
+
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
 
 export function esc(value) {
@@ -45,8 +49,16 @@ export function safeUrl(value, allowed = ['http:', 'https:']) {
   }
 }
 
-/** Put SafeHtml into an element. */
+/** Replace what an element holds with SafeHtml from html``. Anything else (a plain string, a
+ *  number) is escaped and shows as text, so a database value can never become markup here. */
 export function mount(el, content) {
-  el.innerHTML = String(content);
+  el.innerHTML = trustedHTML(render(content));
+  return el;
+}
+
+/** Add SafeHtml from html`` at the end of an element (e.g. the next page of results). Plain
+ *  strings are escaped, as in mount(). */
+export function append(el, content) {
+  el.insertAdjacentHTML('beforeend', trustedHTML(render(content)));
   return el;
 }

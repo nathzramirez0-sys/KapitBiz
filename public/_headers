@@ -1,11 +1,18 @@
 # Security and caching headers (used by Cloudflare Pages and Netlify).
+# Pages made by a Function (/b/<slug>) don't get these: keep SECURITY_HEADERS in
+# functions/_lib/shared.js in step with the /* block.
+# The CSP has no 'unsafe-inline' (no style="" or <style> anywhere: use classes, or el.style in JS)
+# and turns on Trusted Types: HTML goes into the page only through mount()/append() in
+# assets/js/lib/html.js and the "kapitbiz" policy in assets/js/lib/trusted.js.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=()
   Strict-Transport-Security: max-age=31536000
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types kapitbiz
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
 
 /admin/*
   X-Robots-Tag: noindex, nofollow
@@ -20,3 +27,25 @@
 /assets/fonts/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+
+# Files other sites may load directly (link previews, home-screen and app launchers, favicon
+# fetchers): drop the same-origin Cross-Origin-Resource-Policy from /* and allow any site.
+/assets/img/*
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/favicon.ico
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/favicon.svg
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/apple-touch-icon.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/manifest.webmanifest
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin

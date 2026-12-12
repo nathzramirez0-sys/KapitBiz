@@ -9,7 +9,7 @@ import { rpc } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t } from '../i18n/index.js';
 import { showResults, resultsPlaceholder } from '../components/results.js';
-import { breadcrumb, emptyState, errorState, skeleton, skLine, skBox, times } from '../components/layout.js';
+import { breadcrumb, emptyState, errorState, skeleton, skLine, skBox, times, speakLater } from '../components/layout.js';
 import { categoryLook } from '../components/categories.js';
 import { icon } from '../components/icons.js';
 import { notFoundPage } from './notfound.js';
@@ -44,6 +44,17 @@ const browseShapes = (groups) => times(groups, () => html`<div class="place-grou
   <ul class="list-reset place-chips">${times(4, () => html`<li>${skBox('place-chip')}</li>`)}</ul>
 </div>`);
 
+/** Body stand-in: browse chips and listing placeholders (shown until both have loaded). */
+const bodyShapes = (groups) => html`
+  <div class="place-body">
+    <div class="container">
+      <div class="place-browse">${browseShapes(groups)}</div>
+      <section class="place-results">
+        ${skLine('place-results__title', 30)}${skLine('results-count', 40)}${resultsPlaceholder()}
+      </section>
+    </div>
+  </div>`;
+
 const pageSkeleton = (groups) => skeleton(html`
   <section class="place-hero">
     <div class="mesh"></div><div class="gridlines"></div>
@@ -56,14 +67,7 @@ const pageSkeleton = (groups) => skeleton(html`
       </div>
     </div>
   </section>
-  <div class="place-body">
-    <div class="container">
-      <div class="place-browse">${browseShapes(groups)}</div>
-      <section class="place-results">
-        ${skLine('place-results__title', 30)}${skLine('results-count', 40)}${resultsPlaceholder()}
-      </section>
-    </div>
-  </div>`);
+  ${bodyShapes(groups)}`);
 
 export async function placePage({ params, signal }) {
   const { area, city = null, category = null } = params;
@@ -134,6 +138,9 @@ export async function placePage({ params, signal }) {
       </p>`,
     { iconName: 'store' });
 
+  // The header goes in now; the body keeps its skeleton until the browse chips AND the first
+  // listings have loaded, then replaces it in one step, so nothing moves when either arrives
+  // (however many rows the chips wrap to). The real body is built off the page meanwhile.
   mount(main, html`
     <section class="place-hero" aria-labelledby="place-title">
       <div class="mesh" aria-hidden="true"></div>
@@ -153,7 +160,11 @@ export async function placePage({ params, signal }) {
         </div>
       </div>
     </section>
+    ${skeleton(bodyShapes(loc ? 1 : 2))}`);
+  const waiting = main.lastElementChild;
 
+  const body = document.createElement('div');
+  mount(body, html`
     <div class="place-body">
       <div class="container">
         <nav class="place-browse" id="place-browse" aria-label="${t('place.browseLabel', { place: placeName })}" hidden></nav>
@@ -177,17 +188,12 @@ export async function placePage({ params, signal }) {
     p_sort: 'relevance',
   };
 
-  // Browse chips: only the places/categories that currently have live listings
-  // (a skeleton holds their place meanwhile, and goes if there are none).
-  const browse = main.querySelector('#place-browse');
-  mount(browse, skeleton(browseShapes(loc ? 1 : 2)));
-  browse.hidden = false;
-  const noBrowse = () => { mount(browse, ''); browse.hidden = true; };
+  // Browse chips: only the places/categories that currently have live listings (none: no chips).
+  const browse = body.querySelector('#place-browse');
   const browseTask = (async () => {
     if (loc) {
       const cats = await rpc('browse_city_categories', { p_location_id: loc.id }, { signal });
-      if (signal.aborted) return;
-      if (!cats.length) { noBrowse(); return; }
+      if (signal.aborted || !cats.length) return;
       mount(browse, chipGroup('place-cats', 'layout-grid', t('place.categoriesTitle'), [
         chip({ href: cityHref, label: t('place.allCategories'), count: sum(cats), current: !cat,
           look: { icon: 'layout-grid', tone: 'tone-brand' } }),
@@ -201,7 +207,7 @@ export async function placePage({ params, signal }) {
       const cats = data?.categories || [];
       const top = cats.slice(0, 4).map((c) => c.name).join(', ');
       if (top) description = t('place.descArea', { area: areaName, categories: top });
-      if (!cities.length && !cats.length) { noBrowse(); return; }
+      if (!cities.length && !cats.length) return;
       const filterKey = isProvince ? 'province' : 'region';
       mount(browse, html`
         ${cities.length ? chipGroup('place-cities', 'map-pin', t('place.citiesTitle'), [
@@ -213,16 +219,17 @@ export async function placePage({ params, signal }) {
             label: c.name, count: countOf(c), look: categoryLook(c) }))) : ''}`);
     }
     browse.hidden = false;
-  })().catch((err) => { if (!signal.aborted) { console.error(err); noBrowse(); } });
+  })().catch((err) => { if (!signal.aborted) console.error(err); });
 
-  const results = await showResults(main.querySelector('#results'), args, { signal, empty });
+  const [results] = await Promise.all([showResults(body.querySelector('#results'), args, { signal, empty }), browseTask]);
   if (signal.aborted) return;
   const hasListings = results.total > 0;
   // The empty state brings its own heading and the owner invitation (an error keeps "Listings")
-  main.querySelector('#results-title').hidden = !!main.querySelector('#results .empty-state:not([role="alert"])');
-  main.querySelector('#place-owner').hidden = !hasListings;
-  await browseTask;
-  if (signal.aborted) return;
+  body.querySelector('#results-title').hidden = !!body.querySelector('#results .empty-state:not([role="alert"])');
+  body.querySelector('#place-owner').hidden = !hasListings;
+  waiting.replaceWith(...body.childNodes);
+  // The count line (aria-live) got its text off the page: have it read out now that it is on it
+  speakLater(main.querySelector('#results .results-count'));
   // Empty places are valid URLs, but we ask search engines not to index them.
   setPage({ title, description, noindex: !hasListings });
 }

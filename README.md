@@ -298,7 +298,7 @@ Go through **[docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md)**: contact det
   - Every change (insert, update, delete, upload) requires a logged-in account that is listed in `public.admins`.
 - Photo storage is public to **read**, and only admins can upload or delete. Files are limited to 2 MB of WebP, JPEG or PNG.
 - All text from the database is **escaped** before it's shown (`public/assets/js/lib/html.js`), and links are checked so only `http(s)` links can be used, which blocks `javascript:` tricks.
-- Security headers, including a Content-Security-Policy, are in `public/_headers`.
+- Security headers are in `public/_headers` (and, for business pages made by the Function, in `functions/_lib/shared.js`; keep the two the same). The Content-Security-Policy lets the browser load scripts, styles and fonts only from the site itself, blocks inline styles, and turns on **Trusted Types**: in Chrome and Edge, HTML can only reach the page through `mount()` / `append()` in `html.js`, so a forgotten escape is refused instead of becoming a hole. Other sites can't open the site in a frame or keep a handle on its window, and can only embed its share image, icons and manifest. Details: `docs/SECURITY_CHECKLIST.md`.
 - The admin page itself is public code, but without logging in as an admin it shows only the sign-in form, and the database refuses everything.
 
 ## Growing into the KapitBiz Suite

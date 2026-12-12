@@ -1,7 +1,7 @@
 // Homepage: dark hero with search (and a preview built from real listings on desktop),
 // category strip, categories, featured rail, more to discover, provinces by island group,
 // how it works, and the call to action. Every list comes from the database; nothing is invented.
-import { html, mount } from '../lib/html.js';
+import { html, mount, append } from '../lib/html.js';
 import { rpc, getCategories, photoUrl } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t } from '../i18n/index.js';
@@ -273,7 +273,7 @@ export async function homePage({ signal }) {
     if (el) mount(el, html`<p class="muted">${t('common.errorBody')}</p>`);
   });
   // (its skeleton goes too: a hidden section never stays "loading")
-  const hideSection = (sel) => { const el = $(sel); const s = el?.closest('section'); if (s) { mount(el, ''); s.hidden = true; } };
+  const hideSection = (sel) => { const el = $(sel); const s = el?.closest('section'); if (s) { el.replaceChildren(); s.hidden = true; } };
 
   // ---- Categories: the sticky strip and the tile grid (one cached request) ----
   section('#home-categories', async () => {
@@ -281,8 +281,8 @@ export async function homePage({ signal }) {
     if (signal.aborted) return;
     if (!cats.length) { hideSection('#home-categories'); return; }
     const looks = cats.map((c) => ({ c, look: categoryLook(c) }));
-    $('#home-catbar').insertAdjacentHTML('beforeend', String(html`${looks.map(({ c, look }) => html`<li>
-      <a class="catbar__item" href="${catHref(c)}" ${look.short !== c.name ? html`aria-label="${c.name}"` : ''}>${icon(look.icon)}${look.short}</a></li>`)}`));
+    append($('#home-catbar'), html`${looks.map(({ c, look }) => html`<li>
+      <a class="catbar__item" href="${catHref(c)}" ${look.short !== c.name ? html`aria-label="${c.name}"` : ''}>${icon(look.icon)}${look.short}</a></li>`)}`);
     mount($('#home-categories'), html`<div class="cat-panel"><ul class="list-reset cat-grid">
       ${looks.map(({ c, look }) => html`<li><a class="cat" href="${catHref(c)}">
         <span class="squircle ${look.tone}" aria-hidden="true">${icon(look.icon)}</span><span class="cat__label">${c.name}</span></a></li>`)}

@@ -177,6 +177,23 @@ export function loading() {
 export function skeleton(shapes, cls = '') {
   return html`<div class="skeleton${cls ? ` ${cls}` : ''}" role="status" aria-busy="true"><span class="sr-only">${t('a11y.loading')}</span><div aria-hidden="true">${shapes}</div></div>`;
 }
+/**
+ * A live region (aria-live) is only read out when its text changes while it is on the page, so
+ * one that arrives with its text already in (built off the page, then moved in) stays silent.
+ * speakLater(el), called in the same step that puts el on the page, hides el's text from screen
+ * readers (aria-hidden) and puts it back as plain text ms later, by when the browser has passed
+ * the empty region on to them (Chromium batches those updates for up to 350 ms): it is read out,
+ * and nothing changes on screen. A newer text set meanwhile replaces both and is read out as usual.
+ */
+export function speakLater(el, ms = 500) {
+  const text = el?.textContent;
+  if (!text) return;
+  const hush = document.createElement('span');
+  hush.setAttribute('aria-hidden', 'true');
+  hush.textContent = text;
+  el.replaceChildren(hush);
+  setTimeout(() => hush.replaceWith(text), ms);   // no-op once hush is off the page
+}
 /** One line of text in the style of cls (e.g. 'biz-card__title'), w = bar width in % (steps of 10). */
 export const skLine = (cls = '', w = 70) => html`<span class="sk-t sk-w${w}${cls ? ` ${cls}` : ''}"></span>`;
 /** A filled block with the size of cls (e.g. 'squircle', 'btn btn--lg'). */

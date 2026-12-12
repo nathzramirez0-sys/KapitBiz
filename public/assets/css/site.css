@@ -668,7 +668,7 @@ table { border-collapse: separate; border-spacing: 0; }
   border: 1px solid rgba(255, 255, 255, .12);
   transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
-.chip-dark::after { content: ""; position: absolute; inset: -4px 0; } /* 44px tap target */
+.chip-dark::after { content: ""; position: absolute; inset: -4px 0; } /* taller tap area (44px on touch: section 31) */
 .chip-dark .i { color: var(--on-dark-3); }
 .chip-dark:hover { background: rgba(47, 193, 192, .1); border-color: rgba(111, 214, 211, .5); }
 .chip-dark:hover .i { color: var(--teal-300); }
@@ -692,7 +692,8 @@ table { border-collapse: separate; border-spacing: 0; }
   border: 1px solid var(--line);
 }
 .tag .i { color: var(--teal-600); }
-/* Linked tags (business services, 404 quick links): a 44px tap area and a hover state */
+/* Linked tags (business services, 404 quick links): a taller tap area (44px on touch: section 31)
+   and a hover state */
 a.tag { position: relative; transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease); }
 a.tag::after { content: ""; position: absolute; inset: -4px 0; }
 a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: rgba(11, 107, 116, .45); }
@@ -3199,7 +3200,7 @@ select.input {
   cursor: pointer;
   transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
-.dir-chip::after { content: ""; position: absolute; inset: -4px 0; }   /* 44px tap target */
+.dir-chip::after { content: ""; position: absolute; inset: -4px 0; }   /* taller tap area (44px on touch: below) */
 .dir-chip > .i { color: var(--teal-700); }
 .dir-chip__label { min-width: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir-chip__x {
@@ -3268,6 +3269,18 @@ select.input {
 .dir-pop .i { color: var(--teal-600); }
 .dir-pop:hover { color: var(--teal-800); background: var(--teal-50); border-color: var(--teal-300); }
 .dir-empty__owner { margin-top: var(--s-4); }
+
+/* Touch screens: the 36px chips and tags (here and in section 7) take a 44px tap. Their ::after is
+   44px tall and centred on the chip, so it reaches 4px past the top and bottom edges: half of the
+   8px row gap, so neighbours meet but never overlap. Invisible, so chips look the same; the
+   insets above (from the padding box: 42px with the 1px border) stay as they are for mice. */
+@media (pointer: coarse) {
+  .chip-dark::after,
+  a.tag::after,
+  .dir-chip::after,
+  .dir-clear::after,
+  .dir-pop::after { inset: 50% 0 auto; height: 44px; margin-top: -22px; }
+}
 
 /* ==========================================================================
    32. Results list (components/results.js), shared by the directory and the
@@ -3422,6 +3435,10 @@ select.input {
   .place-hero__head .squircle { --size: 64px; }
   .place-hero__lead { margin-top: var(--s-4); }
 }
+
+/* A place page is a screen tall (like .page--full), so on an empty place, whose short empty state
+   replaces the tall skeleton, the footer stays below the fold instead of jumping up into view */
+main:has(.place-hero) { min-height: calc(100vh - var(--header-h)); min-height: calc(100dvh - var(--header-h)); }
 
 /* Body: browse chips, listings, owner note */
 .place-body { padding-block: var(--s-6) var(--section-y); }

@@ -1,5 +1,5 @@
 // Listing results with "Load more", shared by the Directory and place pages.
-import { html, mount } from '../lib/html.js';
+import { html, mount, append } from '../lib/html.js';
 import { rpc } from '../lib/api.js';
 import { config } from '../config.js';
 import { t } from '../i18n/index.js';
@@ -43,7 +43,7 @@ const setCount = (el, text, { hidden = false } = {}) => {
  *           the count is drawn at the top of the container.
  *   keep    when the container already shows results, keep them (dimmed, aria-busy) until the
  *           new ones arrive, so the page does not jump when a filter changes
- *   card    the card for one listing (default: resultCard)
+ *   card    the card for one listing, as html`` (default: resultCard)
  */
 export async function showResults(container, args, { signal, empty, count = null, keep = false, card = resultCard } = {}) {
   const pageSize = config.site.pageSize;
@@ -93,13 +93,13 @@ export async function showResults(container, args, { signal, empty, count = null
       if (first) {
         if (busy || !grid) build();
         settle();
-        grid.innerHTML = '';
+        grid.replaceChildren();
       }
       total = rows.length ? Number(rows[0].total_count) : (first ? 0 : offset);
       const firstNew = grid.children.length;
-      grid.insertAdjacentHTML('beforeend', rows.map((b) => `<li>${card(b)}</li>`).join(''));
+      append(grid, html`${rows.map((b) => html`<li>${card(b)}</li>`)}`);
       offset += rows.length;
-      status.innerHTML = '';
+      status.replaceChildren();
       if (total === 0) {
         setCount(countEl, t('directory.emptyTitle'), { hidden: true });
         mount(status, empty || emptyState(t('directory.emptyTitle'), t('directory.emptyText')));
@@ -116,7 +116,7 @@ export async function showResults(container, args, { signal, empty, count = null
       if (first) {
         if (busy || !grid) build();
         settle();
-        grid.innerHTML = '';
+        grid.replaceChildren();
         setCount(countEl, '');
       }
       mount(status, errorState('results-retry'));
