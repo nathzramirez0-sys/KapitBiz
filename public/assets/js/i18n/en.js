@@ -353,52 +353,140 @@ export default {
         { q: 'How accurate are the listings?', a: 'We check details when we add them, but things change. Please confirm hours and prices with the business directly.' },
       ],
     },
+    // Terms and Privacy: a plain-language DRAFT (13 December 2026), not legal advice. Have a
+    // lawyer check both before you rely on them. {owner}, {address}, {phone}, {payments} and
+    // {email} come from config.contact. Change "Last updated" whenever you change the text.
+    legalDraft: '<strong>Draft.</strong> Some details on this page, such as who runs {brand} and how to reach us, are still being filled in.',
+    legalNoAddress: 'the Philippines',
     terms: {
       eyebrow: 'Legal',
       title: 'Terms of Use',
-      description: 'Terms of use of {brand}.',
+      description: 'The rules for using {brand} and for paid business listings.',
       lead: 'The rules for using {brand} and for paid listings.',
       html: `
-        <p class="notice"><strong>PLACEHOLDER — not legal advice.</strong> Replace this text with terms reviewed by a lawyer before you launch.</p>
-        <p>Last updated: [DATE]</p>
-        <h2>1. About these terms</h2>
-        <p>By using {brand} ("we", "us"), you agree to these terms. If you do not agree, please do not use the site.</p>
-        <h2>2. Listings</h2>
-        <p>Business information is provided by the business owners. We try to keep it accurate but do not guarantee it. Always confirm details, prices and availability directly with the business. We are not a party to any transaction between you and a business.</p>
-        <h2>3. Paid listings</h2>
-        <p>Business owners pay for listing packages as agreed with us. Listings run for the period paid and are hidden when they expire unless renewed. Refunds: [YOUR REFUND POLICY]. We may refuse or remove listings that are false, illegal, offensive, or that infringe others' rights.</p>
-        <h2>4. Acceptable use</h2>
-        <p>Do not copy the directory in bulk, scrape it, attempt to access the admin area, or use the site for anything illegal.</p>
-        <h2>5. Liability</h2>
-        <p>The site is provided "as is". To the extent allowed by Philippine law, we are not liable for losses arising from use of the site or from dealings with listed businesses.</p>
-        <h2>6. Changes</h2>
-        <p>We may update these terms. The date above shows the latest version.</p>
-        <h2>7. Contact</h2>
-        <p>Questions: {email}.</p>`,
+        <p>Last updated: 13 December 2026</p>
+        <h2>1. Who we are</h2>
+        <p>{brand} is a directory of local businesses, run by {owner}, based in {address}. In these terms, "we" and "us" means {brand}, and "you" means anyone who uses the site. By using {brand} you agree to these terms. If you do not agree, please do not use the site.</p>
+        <h2>2. Using the directory</h2>
+        <ul>
+          <li>Searching and contacting businesses is free. You do not need an account.</li>
+          <li>Business details come from the business owners. We check them when we add a listing, but things change. Please confirm prices, hours and availability with the business before you go or pay.</li>
+          <li>When you call, message or visit a business, you deal with them directly. We are not part of that deal, we do not handle payments between you and a business, and we are not responsible for their products or services.</li>
+          <li>If a listing is wrong or misleading, please tell us at {email}.</li>
+        </ul>
+        <h2>3. Listing your business</h2>
+        <ul>
+          <li>You choose a package, pay, and send us your details and photos. We publish your page once your payment is confirmed and we have what we need.</li>
+          <li>Your listing runs for the length of your package, starting on the day we publish it. When it ends, your page is hidden until you renew. We try to remind you before it expires, and nothing is deleted when it is hidden.</li>
+          <li>Featured listings are shown before other listings in the area your package covers. We do not promise a number of views, calls or sales.</li>
+          <li>We may shorten or tidy your text and resize or crop your photos so they fit the site. If anything needs changing, tell us and we fix it for free.</li>
+          <li>You can pay by {payments}. Prices are in Philippine pesos and are shown on the <a href="/packages">Packages</a> page. We give you a receipt for every payment. If prices change, the new price applies from your next renewal.</li>
+        </ul>
+        <h2>4. What you promise when you list a business</h2>
+        <ul>
+          <li>You own or run the business, or you have permission to list it.</li>
+          <li>The details you give us are true and lawful, and you will tell us when they change.</li>
+          <li>You own the photos and text you send us, or have permission to use them, and anyone who can be recognized in the photos agreed to be shown.</li>
+          <li>If you give us someone else's personal details to publish (for example, a staff member's mobile number), that person agreed.</li>
+          <li>Your business has the licenses and permits it needs.</li>
+        </ul>
+        <p>You let us show your text, photos and logo on {brand}, including in the preview that appears when someone shares your page, for as long as your listing is on the site. You keep ownership of them.</p>
+        <h2>5. Refunds</h2>
+        <ul>
+          <li>Before your listing is published, you can cancel and get a full refund.</li>
+          <li>After it is published, payments are not refundable. We still fix any mistake in your listing for free.</li>
+          <li>If we remove your listing or close {brand} for a reason that is not your fault, we refund the full months left on your package.</li>
+          <li>If we remove a listing because it breaks these terms, there is no refund.</li>
+        </ul>
+        <h2>6. Listings we refuse or remove</h2>
+        <p>We may refuse, change or remove a listing that is false or misleading, illegal or offensive, that uses someone else's content or personal details without permission, or that a government authority or court asks us to remove. Where we can, we tell the owner first and explain why.</p>
+        <h2>7. What you may not do</h2>
+        <ul>
+          <li>Copy the directory in bulk, or collect it with bots or scrapers.</li>
+          <li>Use the contact details on {brand} to send spam or unwanted marketing.</li>
+          <li>Try to get into the admin area, test our security without permission, or overload the site.</li>
+          <li>Use {brand} for anything illegal, or pretend to be someone else.</li>
+        </ul>
+        <h2>8. Our content</h2>
+        <p>The {brand} name, logo, design and the way the directory is put together belong to us. Business text and photos belong to the businesses that sent them.</p>
+        <h2>9. Other websites</h2>
+        <p>Messenger, Facebook, WhatsApp, Google Maps and businesses' own websites are run by others. When a link takes you there, their own terms and privacy policies apply.</p>
+        <h2>10. Availability and liability</h2>
+        <p>We work to keep {brand} running and accurate, but we provide it "as is". It may sometimes be unavailable for maintenance or because of problems at our providers. As far as Philippine law allows, we are not liable for losses caused by using the site, by mistakes in listings, or by your dealings with a business. If we are liable to a business owner, the most we pay is what that owner paid us in the 12 months before the claim. Nothing in these terms limits liability that the law does not allow us to limit, such as for fraud or gross negligence.</p>
+        <h2>11. Changes to these terms</h2>
+        <p>We may update these terms. The date at the top shows the latest version. If a change affects paid listings, it applies from your next renewal.</p>
+        <h2>12. Law</h2>
+        <p>These terms are governed by the laws of the Republic of the Philippines.</p>
+        <h2>13. Contact</h2>
+        <p>Questions about these terms: {email} or {phone}.</p>`,
     },
     privacy: {
       eyebrow: 'Legal',
       title: 'Privacy Policy',
-      description: 'How {brand} handles personal information.',
+      description: 'How {brand} handles personal information, and your rights under the Data Privacy Act.',
       lead: 'What we collect, how we use it, and your rights under the Data Privacy Act.',
       html: `
-        <p class="notice"><strong>PLACEHOLDER — not legal advice.</strong> Review this with a lawyer and the National Privacy Commission (NPC) guidance before launch. The Philippine Data Privacy Act of 2012 (Republic Act No. 10173) applies to how you collect, publish and keep personal information.</p>
-        <p>Last updated: [DATE]</p>
-        <h2>1. Who we are</h2>
-        <p>{brand} is operated by [YOUR NAME / BUSINESS NAME], [ADDRESS]. Contact: {email}.</p>
-        <h2>2. Visitors</h2>
-        <p>You can browse without an account. We do not use advertising trackers. Our hosting and database providers may keep basic technical logs (such as IP address and browser type) for security and to keep the service running.</p>
-        <h2>3. Business owners</h2>
-        <p>To create a listing, we collect the details you send us: business information to publish, and private details such as the owner's name, contact details and payment records. We publish only the business information you agree to publish. Private details are stored securely, are not shown on the site, and are used only to manage your listing and contact you about renewals.</p>
-        <p>We publish a listing only with the owner's consent. If a listing includes personal information (for example, a personal mobile number), you may ask us to change or remove it at any time.</p>
-        <h2>4. Your rights</h2>
-        <p>Under the Data Privacy Act you have the right to be informed, to access, to correct, to object, to erasure or blocking, to data portability, and to file a complaint with the National Privacy Commission. To use these rights, contact us at {email}.</p>
-        <h2>5. Retention</h2>
-        <p>We keep listing and payment records for as long as needed to provide the service and meet legal and tax requirements: [RETENTION PERIOD].</p>
-        <h2>6. Service providers</h2>
-        <p>We use Supabase (database and photo storage) and [Cloudflare Pages / Netlify] (website hosting). Data may be stored on servers outside the Philippines.</p>
-        <h2>7. Changes</h2>
-        <p>We will post updates on this page.</p>`,
+        <p>Last updated: 13 December 2026</p>
+        <p>This policy explains what personal information {brand} collects, why, and your rights under the Data Privacy Act of 2012 (Republic Act No. 10173).</p>
+        <h2>1. Who is responsible</h2>
+        <p>{brand} is run by {owner}, based in {address}. {owner} decides how personal information on {brand} is used and also acts as our Data Protection Officer. Contact: {email} or {phone}.</p>
+        <h2>2. If you are browsing</h2>
+        <ul>
+          <li>You can search and read listings without an account. We do not ask for your name or contact details.</li>
+          <li>We do not use advertising or tracking tools, and we never sell information.</li>
+          <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab.</li>
+          <li>Our hosting provider (Cloudflare) and database provider (Supabase) handle technical information such as your IP address, browser type and the pages you open, to deliver the site and protect it from abuse. Cloudflare may set a cookie for that purpose.</li>
+          <li>When you tap Call, Messenger, WhatsApp, Map or a business's website, you leave {brand}. What you send there goes to the business or to that service (such as Meta or Google), not to us.</li>
+        </ul>
+        <h2>3. If you list a business</h2>
+        <p><strong>What we collect</strong></p>
+        <ul>
+          <li>Business details you ask us to publish: name, category, address and map location, phone, Messenger, WhatsApp, email, Facebook page, website, opening hours, description, services and photos.</li>
+          <li>Private details we never publish: the owner's or contact person's name, phone, Messenger and email, notes about your listing, your consent to publish and its date, and payment records (amount, date, method and reference number).</li>
+        </ul>
+        <p><strong>Why we use it</strong></p>
+        <ul>
+          <li>To create, update and renew your listing, as agreed with you.</li>
+          <li>To publish your business details, with your consent. You can withdraw it at any time.</li>
+          <li>To keep payment records and issue receipts, as tax rules require.</li>
+          <li>To contact you about your listing and renewals. We do not use your details for unrelated marketing, and we never sell or rent them.</li>
+        </ul>
+        <p>Published details are public: anyone can see them, and search engines and link previews may show them. If you ask us to remove them, we take them off {brand} right away, but copies kept by search engines can take some time to disappear.</p>
+        <h2>4. Who can see it</h2>
+        <ul>
+          <li>Published business details: everyone.</li>
+          <li>Private details: only {owner} and people we authorize to manage listings, through a password-protected admin area. They are kept in a part of the database that the public website cannot read.</li>
+          <li>Our service providers, Supabase (database and photo storage) and Cloudflare (website hosting), store and deliver data for us and use it only to provide their service. Their servers may be outside the Philippines.</li>
+          <li>Government authorities, when the law requires it.</li>
+        </ul>
+        <h2>5. How long we keep it</h2>
+        <ul>
+          <li>Business details and private contact details: while your listing is active. When it expires, it is hidden, and we keep it for up to 12 months so you can renew easily. After that, or sooner if you ask, we delete it.</li>
+          <li>Payment records: for as long as Philippine tax rules require, then we delete them.</li>
+          <li>Technical logs: kept by Cloudflare and Supabase for a limited time under their own policies.</li>
+        </ul>
+        <h2>6. How we protect it</h2>
+        <ul>
+          <li>All connections to {brand} are encrypted (HTTPS).</li>
+          <li>Private details and payment records are locked in the database so the public website cannot read them.</li>
+          <li>Only people who manage listings can sign in to the admin area.</li>
+          <li>If a data breach is likely to put you at risk, we will tell you and the National Privacy Commission, as the law requires.</li>
+        </ul>
+        <h2>7. Your rights</h2>
+        <p>Under the Data Privacy Act you have the right to:</p>
+        <ul>
+          <li>be informed about how your personal information is used (this page);</li>
+          <li>access your personal information and get a copy;</li>
+          <li>have wrong or outdated information corrected;</li>
+          <li>object to its use, or withdraw your consent to publication;</li>
+          <li>have it removed or blocked;</li>
+          <li>get it in a commonly used electronic format (data portability);</li>
+          <li>claim damages if your rights are violated;</li>
+          <li>file a complaint with the National Privacy Commission (privacy.gov.ph).</li>
+        </ul>
+        <p>To use any of these rights, contact us at {email}. We may ask you to confirm who you are, and we aim to reply within 15 days. If your personal details appear on someone else's listing (for example, your mobile number as a staff member), tell us and we will remove them.</p>
+        <h2>8. Changes to this policy</h2>
+        <p>We will post changes on this page and update the date at the top. If a change affects how we use the private details of listed owners, we will tell them directly.</p>`,
     },
   },
 };

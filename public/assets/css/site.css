@@ -2796,7 +2796,8 @@ main p a:not([class]):hover,
 .prose { color: var(--gray-700); }
 .prose > * + * { margin-top: 1em; }
 .prose h2 { margin-top: 1.75em; font-size: var(--fs-20); line-height: 1.25; letter-spacing: -0.02em; color: var(--text); }
-.prose p { max-width: 68ch; }
+.prose p, .prose ul { max-width: 68ch; }
+.prose li + li { margin-top: .4em; }
 .prose strong { color: var(--text); }
 
 /* --------------------------------------------------------------------------

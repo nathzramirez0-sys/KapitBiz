@@ -6,7 +6,7 @@ import { getPackages } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t, tHtml, format } from '../i18n/index.js';
 import { peso, telHref, mailHref, messengerHref, whatsappHref } from '../lib/format.js';
-import { config } from '../config.js';
+import { config, contactIsSample } from '../config.js';
 import { errorState, emptyState, skeleton, skLine, skBox, times } from '../components/layout.js';
 import { icon } from '../components/icons.js';
 
@@ -186,12 +186,12 @@ export async function contactPage({ query, signal } = {}) {
 // About, Terms, Privacy (long text from the language file)
 // ---------------------------------------------------------------------------
 
-function richPage(key, path, extra = '') {
+function richPage(key, path, extra = '', { vars = {}, notice = '' } = {}) {
   setPage({ title: t(`pages.${key}.title`), description: t(`pages.${key}.description`), path });
   mount(main(), html`
     ${pageHead({ eyebrow: t(`pages.${key}.eyebrow`), title: t(`pages.${key}.title`), lead: t(`pages.${key}.lead`), narrow: true })}
     <div class="container page narrow info-body">
-      <div class="info-doc prose">${raw(tHtml(`pages.${key}.html`))}</div>
+      <div class="info-doc prose">${notice}${raw(tHtml(`pages.${key}.html`, vars))}</div>
       ${extra}
     </div>`);
 }
@@ -199,8 +199,19 @@ function richPage(key, path, extra = '') {
 export const aboutPage = () => richPage('about', '/about', endNote({
   iconName: 'store', title: t('pages.about.ownerTitle'), text: t('pages.about.ownerText'), href: '/contact', link: t('pages.about.ownerLink'),
 }));
-export const termsPage = () => richPage('terms', '/terms');
-export const privacyPage = () => richPage('privacy', '/privacy');
+
+// Terms and Privacy name who runs the site and how to reach them, from config.contact
+// (escaped by tHtml). While those are still the sample values, a short note says so.
+const legalVars = () => {
+  const c = config.contact;
+  return { owner: c.ownerName, address: c.address || t('pages.legalNoAddress'), phone: c.phone, payments: c.paymentMethods };
+};
+const legalPage = (key, path) => richPage(key, path, '', {
+  vars: legalVars(),
+  notice: contactIsSample() ? html`<p class="notice">${raw(tHtml('pages.legalDraft'))}</p>` : '',
+});
+export const termsPage = () => legalPage('terms', '/terms');
+export const privacyPage = () => legalPage('privacy', '/privacy');
 
 // ---------------------------------------------------------------------------
 // FAQ: details/summary accordion + FAQPage structured data

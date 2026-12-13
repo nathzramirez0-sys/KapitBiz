@@ -45,6 +45,9 @@ export const config = {
     responseHours: 'Mon to Sat, 9:00 AM to 6:00 PM', // PLACEHOLDER
     facebookPageUrl: '',                            // PLACEHOLDER (optional): https://www.facebook.com/yourpage
     paymentMethods: 'GCash, Maya or bank transfer', // PLACEHOLDER: what you accept
+    // PLACEHOLDER: where you operate from, shown on the Terms and Privacy pages
+    // (e.g. 'Lipa City, Batangas'). The Data Privacy Act asks that people can tell who you are.
+    address: '',
   },
 
   site: {
@@ -66,6 +69,12 @@ export const config = {
     photoBucket: 'business-photos',
   },
 };
+
+/** True while the contact details above are still the samples (the Terms and Privacy pages
+ *  then show a short "Draft" note). */
+export function contactIsSample(c = config.contact) {
+  return !c.address || /@example\.com$/i.test(c.email) || c.phone === '0900 000 0000';
+}
 
 /** True once you have replaced the Supabase placeholders above. */
 export function isConfigured() {
