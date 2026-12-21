@@ -2756,6 +2756,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .muted { color: var(--text-2); }
 /* Plain links inside running text are underlined so they never rely on colour alone */
 main p a:not([class]),
+.prose li a:not([class]),
 .info-faq__a a:not([class]) {
   color: var(--teal-700);
   font-weight: 500;
@@ -2765,6 +2766,7 @@ main p a:not([class]),
   border-radius: 2px;
 }
 main p a:not([class]):hover,
+.prose li a:not([class]):hover,
 .info-faq__a a:not([class]):hover { color: var(--teal-800); }
 
 .notice {

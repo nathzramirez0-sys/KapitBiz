@@ -294,7 +294,7 @@ export default {
     whatsapp: 'WhatsApp',
     prepareTitle: 'What to prepare',
     prepare: ['Business name and category', 'Full address (barangay, street) and city or town', 'Phone, Messenger, WhatsApp, Facebook page or website', 'Opening hours', 'A short description and the services you offer', 'Clear photos (we resize them for you)'],
-    consentNote: 'By sending your details you agree that we publish them on {brand}. You can ask us to update or remove your listing any time.',
+    consentNote: 'Before we publish your page, we ask for your permission in writing. You can ask us to update or remove your listing any time.',
   },
 
   footer: {
@@ -328,11 +328,20 @@ export default {
       ownerText: 'Get listed so customers in your town can find you.',
       ownerLink: 'See how it works',
       html: `
-        <p><strong>{brand}</strong> is a directory of local businesses across the Philippines, from big cities to small municipalities.</p>
-        <p>Customers can search by province, city or town and category, then call, message or visit with one tap. Every listing is added and checked by our team, so the details stay accurate.</p>
-        <p>We want to make it easy for neighbors to support the businesses around them: the carinderia down the street, the repair shop in the next barangay, and the resort in the next town.</p>
-        <h2>For business owners</h2>
-        <p>Business owners do not need to create an account. Message us, choose a package, and we set up your page. See <a href="/contact">How it works</a> and <a href="/packages">Packages</a>.</p>`,
+        <p>Good local businesses can be hard to find online if you do not already know their name. {brand} puts them in one place, sorted by town and by type: the carinderia down the street, the repair shop in the next barangay, the resort in the next town.</p>
+        <h2>For customers</h2>
+        <ul>
+          <li>Search by name or service, or browse by province, city or town, and category.</li>
+          <li>Call, message or find the business on a map, straight from its page. It is free, and you do not need an account.</li>
+          <li>You deal with the business directly. We are not part of the sale.</li>
+        </ul>
+        <h2>How businesses get listed</h2>
+        <ul>
+          <li>We add every listing ourselves, with the owner's permission, and check the details when we add it.</li>
+          <li>Businesses pay to be listed (see <a href="/packages">Packages</a>), so {brand} stays free for customers.</li>
+          <li>Businesses marked "Featured" pay for a package that shows them before others in their town, their province or the whole country.</li>
+        </ul>
+        <p>Details can change, so please confirm hours and prices with the business before you go. If something on a page is wrong, <a href="/contact">tell us</a> and we will check it.</p>`,
     },
     faq: {
       eyebrow: 'Help',

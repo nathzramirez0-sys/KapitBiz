@@ -33,7 +33,7 @@ Tick these off before you tell people about the site. Search the project for `PL
 - [ ] **FAQ:** check the answers match how you actually work (refunds, how long until a listing is live, …).
 - [ ] **Terms of Use:** the current text is a **placeholder**. Have it reviewed, ideally by a lawyer. Cover refunds, what listings you may refuse or remove, and that you don't guarantee businesses.
 - [ ] **Privacy Policy:** the current text is a **placeholder** written with the **Data Privacy Act of 2012 (RA 10173)** in mind. Fill in your name and contact as the person in charge of personal data, how long you keep owner details, and how people can ask for deletion.
-- [ ] Remove the "PLACEHOLDER — not legal advice" notice at the top of the Terms and Privacy text once they're final, and replace "Last updated: [DATE]".
+- [ ] Read the Terms and Privacy drafts, have a lawyer check them, and change the "Last updated" date in `public/assets/js/i18n/en.js` when you change the text. The "Draft" note at the top disappears once your real contact details, including `address`, are in `config.js`.
 
 ## 5. Privacy and consent (Philippine Data Privacy Act)
 

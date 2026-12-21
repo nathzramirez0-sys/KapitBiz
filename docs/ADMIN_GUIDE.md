@@ -79,7 +79,7 @@ Only packages with **Allows featured** can be featured. You can charge more for 
 ## Hide vs delete
 
 - **Hide** (set Status to *Hidden*) removes it from the site but keeps everything. Use this for unpaid, paused or disputed listings. **Prefer this.**
-- **Delete** (edit page → Delete) asks you to type `DELETE` and removes the listing, its photos, private details and payment history forever. Use it only when an owner asks for their data to be erased.
+- **Delete** (edit page → Delete) asks you to type `DELETE` and removes the listing, its photos and private details forever. Payment records stay in the Payments log. Use it when an owner withdraws permission or asks for their data to be erased, and for any listing that expired more than 12 months ago (sort **Listings** by expiry to find them).
 
 ## Payments
 
