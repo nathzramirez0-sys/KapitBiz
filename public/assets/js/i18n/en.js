@@ -341,7 +341,9 @@ export default {
           <li>Businesses pay to be listed (see <a href="/packages">Packages</a>), so {brand} stays free for customers.</li>
           <li>Businesses marked "Featured" pay for a package that shows them before others in their town, their province or the whole country.</li>
         </ul>
-        <p>Details can change, so please confirm hours and prices with the business before you go. If something on a page is wrong, <a href="/contact">tell us</a> and we will check it.</p>`,
+        <p>Details can change, so please confirm hours and prices with the business before you go. If something on a page is wrong, <a href="/contact">tell us</a> and we will check it.</p>
+        <h2>Why we started {brand}</h2>
+        <p>We are a small team, and we had trouble finding local shops and services online ourselves. So we started {brand}: one place to look them up, and a way for small businesses to get more customers without needing their own website. It is also how we earn an income, which is why businesses pay to be listed.</p>`,
     },
     faq: {
       eyebrow: 'Help',

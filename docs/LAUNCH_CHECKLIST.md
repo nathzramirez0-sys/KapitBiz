@@ -29,7 +29,7 @@ Tick these off before you tell people about the site. Search the project for `PL
 
 ## 4. Text and legal pages: `public/assets/js/i18n/en.js`
 
-- [ ] **About:** your story, why you started it.
+- [x] **About:** your story, why you started it. (Add your name or town later if you like.)
 - [ ] **FAQ:** check the answers match how you actually work (refunds, how long until a listing is live, …).
 - [ ] **Terms of Use:** the current text is a **placeholder**. Have it reviewed, ideally by a lawyer. Cover refunds, what listings you may refuse or remove, and that you don't guarantee businesses.
 - [ ] **Privacy Policy:** the current text is a **placeholder** written with the **Data Privacy Act of 2012 (RA 10173)** in mind. Fill in your name and contact as the person in charge of personal data, how long you keep owner details, and how people can ask for deletion.
