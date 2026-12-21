@@ -68,6 +68,7 @@ Only packages with **Allows featured** can be featured. You can charge more for 
 - The new expiry date is suggested from the package length, counted from the **later** of today or the current expiry, so early renewals don't lose days. You can change it.
 - Enter the amount, method, date paid and reference number (e.g. the GCash ref).
 - **Save**: the expiry is extended and the payment is recorded in one step.
+- Renewing a **Draft** also makes it Active. If the owner's consent isn't ticked and saved yet, Renew stops and asks you to do that first.
 - "Keep current expiry (payment only)" records a payment without changing dates, e.g. for an upgrade.
 
 ## Every week: check Expiring

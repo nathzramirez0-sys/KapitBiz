@@ -1,18 +1,51 @@
 // "Renew / record payment" dialog: extends the expiry date and logs the payment in one step.
 import { sb, must, manilaToday, addMonths } from '../sb.js';
-import { html, openDialog, toast, peso, fmtDate } from '../ui.js';
+import { html, openDialog, confirmDialog, toast, peso, fmtDate } from '../ui.js';
 
 const METHODS = [['gcash', 'GCash'], ['maya', 'Maya'], ['bank_transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']];
 
+/**
+ * Renewing a Draft also publishes it (admin_renew_listing makes it Active), so a Draft needs the
+ * owner's saved consent first, as in the edit form. Reads the saved values, not what is on screen.
+ * Resolves 'ok' (not a Draft), 'publish' (a Draft with consent) or 'consent' (a Draft without it).
+ */
+async function draftCheck(id) {
+  const { status } = await must(sb.from('businesses').select('status').eq('id', id).single());
+  if (status !== 'draft') return 'ok';
+  const priv = await must(sb.from('business_private').select('consent_to_publish').eq('business_id', id).maybeSingle());
+  return priv?.consent_to_publish === true ? 'publish' : 'consent';
+}
+
+async function askForConsent(b) {
+  const here = location.hash.split('?')[0] === `#/listings/${b.id}`;
+  const choice = await confirmDialog({
+    title: "Get the owner's consent first",
+    body: html`<p><strong>${b.name}</strong> is still a Draft. Renewing it would show it to visitors, and the owner's consent is not saved yet.</p>
+      <p>Once the owner agrees, tick <strong>"The owner agreed…"</strong> on the listing and save it. Then renew. If they paid earlier, you can still enter the real payment date.</p>`,
+    confirmLabel: here ? 'Show the consent box' : 'Open the listing',
+  });
+  if (choice !== 'confirm') return;
+  if (!here) { location.hash = `#/listings/${b.id}`; return; }
+  const box = document.getElementById('consent');
+  box?.scrollIntoView({ block: 'center' });
+  box?.focus({ preventScroll: true });
+}
+
 /** b needs: id, name, expires_at, package_id. Resolves true when saved. */
 export async function openRenew(b) {
-  const pkgs = await must(sb.from('packages').select('id,name,price_php,duration_months').order('sort_order'));
+  let check; let pkgs;
+  try {
+    check = await draftCheck(b.id);
+    if (check === 'consent') { await askForConsent(b); return null; }
+    pkgs = await must(sb.from('packages').select('id,name,price_php,duration_months').order('sort_order'));
+  } catch (err) { toast(err.message, 'error'); return null; }
   const today = manilaToday();
   const base = b.expires_at && b.expires_at > today ? b.expires_at : today;
   const { dialog, close, done } = openDialog(html`
     <form class="dialog-body" id="renew-form">
       <h2>Renew / record payment</h2>
       <p><strong>${b.name}</strong><br><span class="muted">Current expiry: ${fmtDate(b.expires_at)}</span></p>
+      ${check === 'publish' ? html`<p class="notice">This listing is a Draft. Saving makes it Active, so visitors can see it.</p>` : ''}
       <div class="form-grid">
         <div class="field"><label class="field-label" for="r-pkg">Package</label>
           <select id="r-pkg" class="input">${pkgs.map((p) => html`<option value="${p.id}" ${p.id === b.package_id ? 'selected' : ''}>${p.name} — ${peso(p.price_php)} / ${p.duration_months} mo</option>`)}</select></div>
