@@ -62,10 +62,12 @@ Featured listings get a badge and show **first** in results. Pick where:
 
 Only packages with **Allows featured** can be featured. You can charge more for wider scopes. Note your prices in the package description.
 
-## Renew a listing (they paid again)
+## Record a payment or renew a listing
 
 **Listings** → the listing's **Renew** button, or **Expiring** → **Renew**.
-- The new expiry date is suggested from the package length, counted from the **later** of today or the current expiry, so early renewals don't lose days. You can change it.
+- **First payment:** the expiry date is counted from **today** (or from the start date, if that's later).
+- **Renewal:** it's counted from the **later** of today or the current expiry, so early renewals don't lose days.
+- You can change the date.
 - Enter the amount, method, date paid and reference number (e.g. the GCash ref).
 - **Save**: the expiry is extended and the payment is recorded in one step.
 - Renewing a **Draft** also makes it Active. If the owner's consent isn't ticked and saved yet, Renew stops and asks you to do that first.

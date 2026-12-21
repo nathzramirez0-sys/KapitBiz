@@ -150,10 +150,15 @@ test('renewing a listing extends expiry and logs the payment (admin only)', asyn
     const b = await tx.query(`select public.is_live(status, starts_at, expires_at) live from public.businesses where id = $1`, [biz]);
     const p = await tx.query(`select amount_php, reference from public.payments where business_id = $1 and reference = 'REF123'`, [biz]);
     const s = await tx.query(`select public.admin_stats() s`);
-    return { live: b.rows[0].live, pay: p.rows[0], stats: s.rows[0].s };
+    // views/renew.js: a first payment on a new listing (expiry already suggested) corrects the period by payment id
+    const id = (await tx.query(`select public.admin_renew_listing($1, public.manila_today() + 365, 0, 'gcash') id`, [biz])).rows[0].id;
+    await tx.query(`update public.payments set period_start = public.manila_today() where id = $1`, [id]);
+    const f = await tx.query(`select period_start = public.manila_today() and period_end = public.manila_today() + 365 ok from public.payments where id = $1`, [id]);
+    return { live: b.rows[0].live, pay: p.rows[0], stats: s.rows[0].s, period: f.rows[0].ok };
   });
   assert.equal(out.live, true);
   assert.equal(Number(out.pay.amount_php), 499);
+  assert.equal(out.period, true);
   assert.ok(Number(out.stats.income_month) >= 499);
 });
 
