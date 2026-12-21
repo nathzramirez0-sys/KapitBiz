@@ -68,6 +68,9 @@ async function route() {
       || (view !== 'edit' && target === view);
     if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  // Browser tab: the page's name (views/edit.js then puts the listing's name in)
+  const label = NAV.find(([href]) => href === `#/${view}`)?.[1];
+  document.title = label ? `${label} | KapitBiz Admin` : 'KapitBiz Admin';
   mount(el, html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</div>`);
   try {
     const mod = await (views[view] || views[''])();
@@ -160,7 +163,6 @@ async function onSession(session) {
   }
   const first = !currentUser;
   currentUser = session.user;
-  document.title = 'KapitBiz Admin';
   if (first) shell();
   route();
 }
