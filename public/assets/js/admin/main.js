@@ -71,15 +71,19 @@ async function route() {
   // Browser tab: the page's name (views/edit.js then puts the listing's name in)
   const label = NAV.find(([href]) => href === `#/${view}`)?.[1];
   document.title = label ? `${label} | KapitBiz Admin` : 'KapitBiz Admin';
-  mount(el, html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</div>`);
+  // Every page draws into a box of its own. If you leave before it has loaded, its box is no longer on
+  // the screen, so whatever arrives late can't replace the page you went to.
+  const page = document.createElement('div');
+  el.replaceChildren(page);
+  mount(page, html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</div>`);
   try {
     const mod = await (views[view] || views[''])();
-    await mod.default(el, { params, query, user: currentUser });
+    await mod.default(page, { params, query, user: currentUser });
   } catch (err) {
     console.error(err);
-    mount(el, errorBox(err));
+    mount(page, errorBox(err));
   }
-  window.scrollTo(0, 0);
+  if (page.isConnected) window.scrollTo(0, 0);
 }
 
 function loginView(message = '') {

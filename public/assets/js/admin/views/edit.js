@@ -81,7 +81,7 @@ export default async function edit(el, { params }) {
   let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug, hasProvince: !!b.location.province } : null;
   let slugTouched = !!b;
 
-  document.title = `${b ? `Edit: ${b.name}` : 'Add a business'} | KapitBiz Admin`;
+  if (el.isConnected) document.title = `${b ? `Edit: ${b.name}` : 'Add a business'} | KapitBiz Admin`;
   mount(el, html`
     <div class="section-head">
       <h1>${b ? b.name : 'Add a business'}</h1>
