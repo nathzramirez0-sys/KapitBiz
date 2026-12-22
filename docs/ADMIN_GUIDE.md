@@ -10,7 +10,8 @@ The menu: **Dashboard · Listings · + Add · Expiring · Payments · Locations 
 ## The usual flow for a new customer
 
 1. The owner messages you on Messenger, by phone or by email.
-2. Agree on a package and tell them how to pay (GCash, Maya, bank transfer: whatever you put in `config.js`).
+2. Agree on a package and tell them how to pay (GCash, Maya, bank transfer: whatever you put in `config.js`). **Before they pay**, tell them the refund rule:
+   > You can cancel for a full refund until we publish your page. After that, payments are not refundable. Full terms: kapitbiz.pages.dev/terms
 3. Collect their details. A simple message template:
    > Business name · Category · City/municipality · Address/landmark · Short description (1–2 lines) · Phone · Messenger link · Facebook page · Opening hours · Up to N photos · Your full name and contact (private, for renewals) · "I agree that KapitBiz may publish these business details."
 4. **Get their consent in writing.** "Yes, I agree" in Messenger is fine. Screenshot or note it.

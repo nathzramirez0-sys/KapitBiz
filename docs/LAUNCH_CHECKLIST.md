@@ -30,9 +30,9 @@ Tick these off before you tell people about the site. Search the project for `PL
 ## 4. Text and legal pages: `public/assets/js/i18n/en.js`
 
 - [x] **About:** your story, why you started it. (Add your name or town later if you like.)
-- [ ] **FAQ:** check the answers match how you actually work (refunds, how long until a listing is live, …).
-- [ ] **Terms of Use:** the current text is a **placeholder**. Have it reviewed, ideally by a lawyer. Cover refunds, what listings you may refuse or remove, and that you don't guarantee businesses.
-- [ ] **Privacy Policy:** the current text is a **placeholder** written with the **Data Privacy Act of 2012 (RA 10173)** in mind. Fill in your name and contact as the person in charge of personal data, how long you keep owner details, and how people can ask for deletion.
+- [x] **FAQ:** checked against how the site works on 22 December 2026.
+- [ ] **Terms of Use:** have the draft reviewed by a lawyer. Refund rule decided on 22 December 2026: full refund before publishing, none after. If you change it, change the FAQ, the Packages note, the consent form and the message in `docs/ADMIN_GUIDE.md` too.
+- [ ] **Privacy Policy:** have the draft reviewed by a lawyer (Data Privacy Act of 2012, RA 10173). Your name and contact, as the person in charge of personal data, come from `config.js`.
 - [ ] Read the Terms and Privacy drafts, have a lawyer check them, and change the "Last updated" date in `public/assets/js/i18n/en.js` when you change the text. The "Draft" note at the top disappears once your real contact details, including `address`, are in `config.js`.
 
 ## 5. Privacy and consent (Philippine Data Privacy Act)
