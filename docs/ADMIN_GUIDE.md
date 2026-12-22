@@ -63,6 +63,8 @@ Featured listings get a badge and show **first** in results. Pick where:
 
 **Metro Manila and a few other cities have no province**, so the form only offers the city or Nationwide for them.
 
+**The Featured package does not turn the boost on by itself.** Tick **Featured** on the listing and choose where. The listing form and the payment form remind you if it's missing.
+
 Only packages with **Allows featured** can be featured. You can charge more for wider scopes. Note your prices in the package description.
 
 ## Record a payment or renew a listing

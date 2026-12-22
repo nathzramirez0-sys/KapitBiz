@@ -15,7 +15,7 @@ export function toast(message, type = 'ok') {
   el.className = `toast toast-${type}`;
   el.textContent = message;
   box.appendChild(el);
-  setTimeout(() => el.remove(), type === 'error' ? 8000 : 3500);
+  setTimeout(() => el.remove(), type === 'error' || message.length > 90 ? 8000 : 3500);
 }
 
 /**

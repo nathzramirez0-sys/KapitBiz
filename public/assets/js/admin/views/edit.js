@@ -6,7 +6,7 @@ import { preparePhoto, ACCEPTED } from '../image.js';
 import { DAYS } from '../../lib/hours.js';
 import { config } from '../../config.js';
 import { openRenew } from './renew.js';
-import { scopeProblem } from '../featured.js';
+import { scopeProblem, packageGap } from '../featured.js';
 
 const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const opt = (v, label, sel) => html`<option value="${v}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${label}</option>`;
@@ -155,7 +155,7 @@ export default async function edit(el, { params }) {
             <input id="expires_at" name="expires_at" class="input" type="date" value="${v.expires_at || ''}">
             <span class="field-hint">Shown until the end of this day (Philippine time). Leave empty for no expiry.</span></div>
           <div class="field"><label class="check"><input type="checkbox" name="is_featured" id="is_featured" ${v.is_featured ? 'checked' : ''}> Featured</label>
-            <span class="field-hint" id="feat-hint"></span></div>
+            <span class="field-hint" id="feat-hint" role="status"></span></div>
           <div class="field"><label class="field-label" for="featured_scope">Featured in</label>
             <select id="featured_scope" name="featured_scope" class="input">
               ${opt('city', 'Its city / municipality', v.featured_scope || 'city')}${opt('province', 'Its whole province', v.featured_scope)}
@@ -221,13 +221,16 @@ export default async function edit(el, { params }) {
   const scopeIssue = () => scopeProblem({
     featured: $('#is_featured').checked, scope: $('#featured_scope').value, hasProvince: place?.hasProvince, city: place?.name,
   });
+  const warn = (hint, text) => { hint.textContent = text; hint.classList.toggle('notice', !!text); };
   const featureHint = () => {
     const pkg = pkgs.find((k) => String(k.id) === val(form, 'package_id'));
     $('#featured_scope').disabled = !$('#is_featured').checked;
     $('#featured_scope option[value="province"]').disabled = place?.hasProvince === false;
-    $('#scope-hint').textContent = scopeIssue();
-    $('#feat-hint').textContent = $('#is_featured').checked && pkg && !pkg.allows_featured
-      ? `Note: the ${pkg.name} package does not normally include featured placement.` : '';
+    warn($('#scope-hint'), scopeIssue());
+    warn($('#feat-hint'), {
+      missing: `The ${pkg?.name} package includes a boost, but this box is not ticked, so the listing gets none. Tick it and choose where.`,
+      extra: `The ${pkg?.name} package does not include a boost.`,
+    }[packageGap({ pkg, featured: $('#is_featured').checked })] || '');
   };
   $('#is_featured').addEventListener('change', featureHint);
   $('#featured_scope').addEventListener('change', featureHint);

@@ -1,6 +1,7 @@
 // "Renew / record payment" dialog: extends the expiry date and logs the payment in one step.
 import { sb, must, manilaToday, addMonths } from '../sb.js';
 import { countFrom, periodStart } from '../period.js';
+import { packageGap } from '../featured.js';
 import { html, openDialog, confirmDialog, toast, peso, fmtDate } from '../ui.js';
 
 const METHODS = [['gcash', 'GCash'], ['maya', 'Maya'], ['bank_transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']];
@@ -35,11 +36,11 @@ async function askForConsent(b) {
 export async function openRenew(b) {
   let check; let pkgs; let saved; let first;
   try {
-    saved = await must(sb.from('businesses').select('status, starts_at, expires_at').eq('id', b.id).single());
+    saved = await must(sb.from('businesses').select('status, starts_at, expires_at, is_featured').eq('id', b.id).single());
     check = await draftCheck(b.id, saved.status);
     if (check === 'consent') { await askForConsent(b); return null; }
     first = !(await must(sb.from('payments').select('id').eq('business_id', b.id).limit(1))).length;
-    pkgs = await must(sb.from('packages').select('id,name,price_php,duration_months').order('sort_order'));
+    pkgs = await must(sb.from('packages').select('id,name,price_php,duration_months,allows_featured').order('sort_order'));
   } catch (err) { toast(err.message, 'error'); return null; }
   const today = manilaToday();
   const dates = { first, today, startsAt: saved.starts_at, expiresAt: saved.expires_at };
@@ -49,6 +50,7 @@ export async function openRenew(b) {
       <h2>Renew / record payment</h2>
       <p><strong>${b.name}</strong><br><span class="muted">Current expiry: ${fmtDate(saved.expires_at)}</span></p>
       ${check === 'publish' ? html`<p class="notice">This listing is a Draft. Saving makes it Active, so visitors can see it.</p>` : ''}
+      <p class="notice" id="r-feat" role="status" hidden></p>
       <div class="form-grid">
         <div class="field"><label class="field-label" for="r-pkg">Package</label>
           <select id="r-pkg" class="input">${pkgs.map((p) => html`<option value="${p.id}" ${p.id === b.package_id ? 'selected' : ''}>${p.name} — ${peso(p.price_php)} / ${p.duration_months} mo</option>`)}</select></div>
@@ -80,6 +82,15 @@ export async function openRenew(b) {
 
   const $ = (s) => dialog.querySelector(s);
   const pkgOf = () => pkgs.find((p) => String(p.id) === $('#r-pkg').value);
+  const gap = () => packageGap({ pkg: pkgOf(), featured: saved.is_featured });
+  const showGap = () => {
+    const note = $('#r-feat');
+    note.textContent = {
+      missing: 'Featured is not turned on for this listing yet, so it gets no boost. After saving, open the listing, tick "Featured" and choose where.',
+      extra: `This listing is Featured, but the ${pkgOf()?.name} package does not include a boost. To stop it, untick "Featured" on the listing.`,
+    }[gap()] || '';
+    note.hidden = !note.textContent;
+  };
   const recompute = () => {
     const period = $('#r-period').value;
     const exp = $('#r-exp');
@@ -93,8 +104,9 @@ export async function openRenew(b) {
     }
   };
   $('#r-period').addEventListener('change', recompute);
-  $('#r-pkg').addEventListener('change', recompute);
+  $('#r-pkg').addEventListener('change', () => { recompute(); showGap(); });
   recompute();
+  showGap();
 
   $('#renew-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -111,7 +123,7 @@ export async function openRenew(b) {
       const start = periodStart({ ...dates, newExpiry: $('#r-exp').value });
       const { error } = start ? await sb.from('payments').update({ period_start: start }).eq('id', paymentId) : {};
       if (error) console.error(error);
-      toast(`${first ? 'Paid' : 'Renewed'} until ${fmtDate($('#r-exp').value)} and payment logged.${error ? ' The period shown in Payments may be wrong.' : ''}`);
+      toast(`${first ? 'Paid' : 'Renewed'} until ${fmtDate($('#r-exp').value)} and payment logged.${error ? ' The period shown in Payments may be wrong.' : ''}${gap() === 'missing' ? ' Now tick "Featured" on the listing and choose where.' : ''}`);
       close(true);
     } catch (err) {
       btn.disabled = false;
