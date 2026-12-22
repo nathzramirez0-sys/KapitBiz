@@ -61,6 +61,8 @@ Featured listings get a badge and show **first** in results. Pick where:
 | **The whole province** | the province or any of its cities |
 | **Nationwide** | everywhere, including the home page "Featured" section |
 
+**Metro Manila and a few other cities have no province**, so the form only offers the city or Nationwide for them.
+
 Only packages with **Allows featured** can be featured. You can charge more for wider scopes. Note your prices in the package description.
 
 ## Record a payment or renew a listing

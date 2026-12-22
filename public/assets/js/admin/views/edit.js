@@ -6,11 +6,15 @@ import { preparePhoto, ACCEPTED } from '../image.js';
 import { DAYS } from '../../lib/hours.js';
 import { config } from '../../config.js';
 import { openRenew } from './renew.js';
+import { scopeProblem } from '../featured.js';
 
 const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const opt = (v, label, sel) => html`<option value="${v}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${label}</option>`;
 const val = (form, name) => (form.elements[name]?.value ?? '').trim();
 const nul = (s) => (s === '' ? null : s);
+/** Does this city belong to a province? (Metro Manila and a few other cities do not.) */
+const cityHasProvince = async (id) =>
+  (await must(sb.from('locations').select('province_id').eq('id', id).single())).province_id !== null;
 
 function hoursEditor(hours) {
   const fromIn = (v) => (v === '24:00' ? '00:00' : v || '');
@@ -74,7 +78,7 @@ export default async function edit(el, { params }) {
     expires_at: addMonths(today, defPkg?.duration_months || 12), tags: [], is_featured: false,
   };
   const p = priv || { consent_to_publish: false };
-  let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug } : null;
+  let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug, hasProvince: !!b.location.province } : null;
   let slugTouched = !!b;
 
   document.title = `${b ? `Edit: ${b.name}` : 'Add a business'} | KapitBiz Admin`;
@@ -155,7 +159,8 @@ export default async function edit(el, { params }) {
           <div class="field"><label class="field-label" for="featured_scope">Featured in</label>
             <select id="featured_scope" name="featured_scope" class="input">
               ${opt('city', 'Its city / municipality', v.featured_scope || 'city')}${opt('province', 'Its whole province', v.featured_scope)}
-              ${opt('nationwide', 'Nationwide (+ homepage)', v.featured_scope)}</select></div>
+              ${opt('nationwide', 'Nationwide (+ homepage)', v.featured_scope)}</select>
+            <span class="field-hint" id="scope-hint" role="status"></span></div>
         </div>
       </section>
 
@@ -195,7 +200,15 @@ export default async function edit(el, { params }) {
   placeSearch($('#loc-field'), {
     label: 'City / municipality *', placeholder: 'Type any town in the Philippines…', kinds: ['city'], required: true,
     initial: place, fetcher: (q) => must(sb.rpc('search_places', { p_q: q, p_limit: 25 })),
-    onSelect: (pl) => { place = pl ? { id: pl.id, name: pl.name, slug: pl.slug } : null; autoSlug(); },
+    onSelect: async (pl) => {
+      const picked = pl ? { id: pl.id, name: pl.name, slug: pl.slug, hasProvince: null } : null;
+      place = picked;
+      autoSlug();
+      featureHint();
+      if (!picked) return;
+      try { picked.hasProvince = await cityHasProvince(picked.id); } catch { return; }   // asked again on save
+      if (place === picked) featureHint();
+    },
   });
 
   function autoSlug() {
@@ -205,13 +218,19 @@ export default async function edit(el, { params }) {
   $('#name').addEventListener('input', autoSlug);
   $('#slug').addEventListener('input', () => { slugTouched = true; });
 
+  const scopeIssue = () => scopeProblem({
+    featured: $('#is_featured').checked, scope: $('#featured_scope').value, hasProvince: place?.hasProvince, city: place?.name,
+  });
   const featureHint = () => {
     const pkg = pkgs.find((k) => String(k.id) === val(form, 'package_id'));
     $('#featured_scope').disabled = !$('#is_featured').checked;
+    $('#featured_scope option[value="province"]').disabled = place?.hasProvince === false;
+    $('#scope-hint').textContent = scopeIssue();
     $('#feat-hint').textContent = $('#is_featured').checked && pkg && !pkg.allows_featured
       ? `Note: the ${pkg.name} package does not normally include featured placement.` : '';
   };
   $('#is_featured').addEventListener('change', featureHint);
+  $('#featured_scope').addEventListener('change', featureHint);
   $('#package_id').addEventListener('change', () => {
     featureHint();
     if (!b) {
@@ -250,6 +269,7 @@ export default async function edit(el, { params }) {
     if (status === 'active' && !$('#consent').checked) errors.push('Tick "The owner agreed…" before making the listing Active.');
     const starts = nul(val(form, 'starts_at')); const expires = nul(val(form, 'expires_at'));
     if (starts && expires && expires < starts) errors.push('Expiry date must be after the start date.');
+    if (scopeIssue()) errors.push(scopeIssue());
     if (errors.length) { toast(errors.join(' '), 'error'); return; }
 
     const tags = val(form, 'tags').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 25);
@@ -272,6 +292,11 @@ export default async function edit(el, { params }) {
     const btn = form.querySelector('button[type=submit]');
     busy(btn, true);
     try {
+      if (record.featured_scope === 'province' && place.hasProvince !== true) {
+        place.hasProvince = await cityHasProvince(place.id);
+        featureHint();
+        if (scopeIssue()) throw new Error(scopeIssue());
+      }
       let saved;
       if (b) saved = await must(sb.from('businesses').update(record).eq('id', b.id).select('id').single());
       else saved = await must(sb.from('businesses').insert(record).select('id').single());
