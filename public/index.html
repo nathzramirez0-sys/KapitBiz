@@ -25,7 +25,33 @@
   <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/site.css">
+  <!-- Every script the site needs to start, so the browser asks for them together instead of one after
+       another. npm test says so if a file is missing here or no longer needed. -->
   <link rel="modulepreload" href="/assets/js/app.js">
+  <link rel="modulepreload" href="/assets/js/config.js">
+  <link rel="modulepreload" href="/assets/js/lib/html.js">
+  <link rel="modulepreload" href="/assets/js/lib/router.js">
+  <link rel="modulepreload" href="/assets/js/lib/api.js">
+  <link rel="modulepreload" href="/assets/js/i18n/index.js">
+  <link rel="modulepreload" href="/assets/js/components/layout.js">
+  <link rel="modulepreload" href="/assets/js/pages/home.js">
+  <link rel="modulepreload" href="/assets/js/pages/directory.js">
+  <link rel="modulepreload" href="/assets/js/pages/business.js">
+  <link rel="modulepreload" href="/assets/js/pages/place.js">
+  <link rel="modulepreload" href="/assets/js/pages/info.js">
+  <link rel="modulepreload" href="/assets/js/pages/notfound.js">
+  <link rel="modulepreload" href="/assets/js/lib/trusted.js">
+  <link rel="modulepreload" href="/assets/js/i18n/en.js">
+  <link rel="modulepreload" href="/assets/js/lib/format.js">
+  <link rel="modulepreload" href="/assets/js/components/icons.js">
+  <link rel="modulepreload" href="/assets/js/lib/seo.js">
+  <link rel="modulepreload" href="/assets/js/components/place-search.js">
+  <link rel="modulepreload" href="/assets/js/components/card.js">
+  <link rel="modulepreload" href="/assets/js/lib/islands.js">
+  <link rel="modulepreload" href="/assets/js/components/categories.js">
+  <link rel="modulepreload" href="/assets/js/components/results.js">
+  <link rel="modulepreload" href="/assets/js/lib/hours.js">
+  <link rel="modulepreload" href="/assets/js/lib/business-seo.js">
   <script type="module" src="/assets/js/app.js"></script>
 </head>
 <body>

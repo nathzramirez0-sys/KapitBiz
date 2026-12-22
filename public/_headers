@@ -21,6 +21,16 @@
 /assets/*
   Cache-Control: public, max-age=3600, must-revalidate
 
+# Code and styles: the browser keeps its copy but asks each time whether it is still the newest
+# (a tiny "not changed" answer). Otherwise it could mix old and new files for an hour after an update.
+/assets/js/*
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/assets/css/*
+  ! Cache-Control
+  Cache-Control: no-cache
+
 # Fonts are cached for a year and never revalidated. If a font file ever changes, give it a new
 # name (e.g. inter-2.woff2) and update its url in site.css and the preload in index.html.
 # "! Cache-Control" drops the /assets/* value first (Cloudflare joins repeated headers with commas).

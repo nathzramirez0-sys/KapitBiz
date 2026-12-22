@@ -81,9 +81,11 @@ test('cross-origin isolation headers: COOP + CORP same-origin, shareable images 
   assert.ok(!rules.some((r) => r.set.some(([n]) => n === 'cross-origin-embedder-policy')), 'no COEP');
 });
 
-test('caching rules are unchanged', () => {
+test('caching: code and styles are always checked, pictures kept an hour, fonts a year', () => {
   assert.equal(at('/assets/img/og-default.png')['cache-control'], 'public, max-age=3600, must-revalidate');
-  assert.equal(at('/assets/js/app.js')['cache-control'], 'public, max-age=3600, must-revalidate');
+  for (const path of ['/assets/js/app.js', '/assets/js/admin/views/edit.js', '/assets/css/site.css', '/assets/css/admin.css']) {
+    assert.equal(at(path)['cache-control'], 'no-cache', path);
+  }
   assert.equal(at('/assets/fonts/inter.woff2')['cache-control'], 'public, max-age=31536000, immutable');
   assert.equal(at('/admin/index.html')['cache-control'], 'no-store');
   assert.equal(at('/admin/')['x-robots-tag'], 'noindex, nofollow');
