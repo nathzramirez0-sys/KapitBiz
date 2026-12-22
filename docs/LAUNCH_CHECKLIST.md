@@ -24,7 +24,7 @@ Tick these off before you tell people about the site. Search the project for `PL
 
 ## 3. Prices and packages
 
-- [ ] Admin → **Packages**: set your real prices, length, photo limits and descriptions. The ₱499 / ₱1,499 prices are only examples.
+- [x] Admin → **Packages**: prices decided on 22 December 2026: Basic ₱499 and Featured ₱1,499 per year. Change them there any time; it does not affect what customers already paid.
 - [ ] Decide whether featuring costs extra per scope (city / province / nationwide) and say so in the package description.
 
 ## 4. Text and legal pages: `public/assets/js/i18n/en.js`
