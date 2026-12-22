@@ -25,7 +25,7 @@ Tick these off before you tell people about the site. Search the project for `PL
 ## 3. Prices and packages
 
 - [x] Admin → **Packages**: prices decided on 22 December 2026: Basic ₱499 and Featured ₱1,499 per year. Change them there any time; it does not affect what customers already paid.
-- [ ] Decide whether featuring costs extra per scope (city / province / nationwide) and say so in the package description.
+- [x] Featured costs the same for every scope (city / province / nationwide): decided on 22 December 2026.
 
 ## 4. Text and legal pages: `public/assets/js/i18n/en.js`
 
