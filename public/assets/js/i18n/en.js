@@ -261,7 +261,7 @@ export default {
     highlight: 'Recommended',
     cta: 'Message us to get listed',
     ctaContext: '({name} package)',
-    note: 'Prices are in Philippine pesos (₱). Payment: {methods}.',
+    note: 'Prices are in Philippine pesos (₱). Payment: {methods}. You can cancel for a full refund until your page is published. After that, payments are not refundable (see the Terms of Use).',
     emptyTitle: 'Packages coming soon',
     empty: 'Packages will be posted soon. Message us for details.',
     emptyCta: 'Message us',
@@ -282,7 +282,7 @@ export default {
     steps: [
       { title: 'Message us', text: 'Send a message on Messenger, call, or email.' },
       { title: 'Agree on a package', text: 'Choose the package that fits your business. We will answer your questions.' },
-      { title: 'Pay', text: 'Pay through {methods}. We send you a confirmation.' },
+      { title: 'Pay', text: 'Pay through {methods}. We confirm your payment and give you a receipt.' },
       { title: 'Send your details', text: 'Business name, address, contact numbers, opening hours, a short description and photos.' },
       { title: 'Go live', text: 'We publish your page and send you the link to share.' },
     ],
@@ -355,16 +355,17 @@ export default {
       moreLink: 'Contact us',
       items: [
         { q: 'Is {brand} free for customers?', a: 'Yes. Searching and contacting businesses is free.' },
-        { q: 'How do I get my business listed?', a: 'Message us on Messenger, call or email. We agree on a package, you pay, send your details and photos, and we publish your page. See <a href="/contact">How it works</a>.' },
+        { q: 'How do I get my business listed?', a: 'Message us on Messenger, call or email. We agree on a package, you pay, send your details and photos, and give your permission in writing. Then we publish your page. See <a href="/contact">How it works</a>.' },
         { q: 'Do I need to create an account?', a: 'No. We add and update your listing for you.' },
         { q: 'How much does it cost?', a: 'See <a href="/packages">Packages and pricing</a>. Prices are in Philippine pesos.' },
-        { q: 'What does "Featured" mean?', a: 'Featured listings appear first in results for their town, province, or the whole country, depending on the package, and may appear on the homepage.' },
+        { q: 'What does "Featured" mean?', a: 'Featured listings are shown first when people search in the area the owner chose: their town, their province or the whole country. Places with no province, such as Metro Manila, can choose the city or the whole country. Nationwide ones also take turns on the homepage.' },
         { q: 'How do I update or remove my listing?', a: 'Message us any time. We will update or remove it.' },
-        { q: 'What happens when my listing expires?', a: 'It is hidden from the site until you renew. Nothing is lost; we can turn it back on right away.' },
-        { q: 'How accurate are the listings?', a: 'We check details when we add them, but things change. Please confirm hours and prices with the business directly.' },
+        { q: 'Can I get a refund?', a: 'Yes, in full, if you cancel before your page is published. After that, payments are not refundable, even if you ask us to take your page down. If we remove your listing or close {brand} for a reason that is not your fault, we refund the full months left. See the <a href="/terms">Terms of Use</a>.' },
+        { q: 'What happens when my listing expires?', a: 'Your page is hidden until you renew. We keep your details for up to 12 months, so we can turn it back on quickly. After that, we delete them.' },
+        { q: 'How accurate are the listings?', a: 'We check details when we add them, but we cannot verify everything, and things change. Please confirm hours and prices with the business directly.' },
       ],
     },
-    // Terms and Privacy: a plain-language DRAFT (13 December 2026), not legal advice. Have a
+    // Terms and Privacy: a plain-language DRAFT (22 December 2026), not legal advice. Have a
     // lawyer check both before you rely on them. {owner}, {address}, {phone}, {payments} and
     // {email} come from config.contact. Change "Last updated" whenever you change the text.
     legalDraft: '<strong>Draft.</strong> Some details on this page, such as who runs {brand} and how to reach us, are still being filled in.',
@@ -375,21 +376,21 @@ export default {
       description: 'The rules for using {brand} and for paid business listings.',
       lead: 'The rules for using {brand} and for paid listings.',
       html: `
-        <p>Last updated: 13 December 2026</p>
+        <p>Last updated: 22 December 2026</p>
         <h2>1. Who we are</h2>
         <p>{brand} is a directory of local businesses, run by {owner}, based in {address}. In these terms, "we" and "us" means {brand}, and "you" means anyone who uses the site. By using {brand} you agree to these terms. If you do not agree, please do not use the site.</p>
         <h2>2. Using the directory</h2>
         <ul>
           <li>Searching and contacting businesses is free. You do not need an account.</li>
-          <li>Business details come from the business owners. We check them when we add a listing, but things change. Please confirm prices, hours and availability with the business before you go or pay.</li>
+          <li>Business details come from the business owners. We check them when we add a listing, but we cannot verify everything, and things change. Please confirm prices, hours and availability with the business before you go or pay.</li>
           <li>When you call, message or visit a business, you deal with them directly. We are not part of that deal, we do not handle payments between you and a business, and we are not responsible for their products or services.</li>
           <li>If a listing is wrong or misleading, please tell us at {email}.</li>
         </ul>
         <h2>3. Listing your business</h2>
         <ul>
-          <li>You choose a package, pay, and send us your details and photos. We publish your page once your payment is confirmed and we have what we need.</li>
-          <li>Your listing runs for the length of your package, starting on the day we publish it. When it ends, your page is hidden until you renew. We try to remind you before it expires, and nothing is deleted when it is hidden.</li>
-          <li>Featured listings are shown before other listings in the area your package covers. We do not promise a number of views, calls or sales.</li>
+          <li>You choose a package, pay, send us your details and photos, and give your permission in writing. We publish your page once your payment is confirmed and we have what we need.</li>
+          <li>Your listing runs for the length of your package, starting on the day we publish it. When it ends, your page is hidden until you renew. We try to remind you before it expires, and we keep your details for up to 12 months after it does, so you can renew easily.</li>
+          <li>Featured listings are shown before other listings in the area you choose: your town, your province or the whole country. Places with no province, such as Metro Manila, can choose the city or the whole country. Several businesses can be featured in the same area, and nationwide ones take turns on the homepage. We do not promise a number of views, calls or sales.</li>
           <li>We may shorten or tidy your text and resize or crop your photos so they fit the site. If anything needs changing, tell us and we fix it for free.</li>
           <li>You can pay by {payments}. Prices are in Philippine pesos and are shown on the <a href="/packages">Packages</a> page. We give you a receipt for every payment. If prices change, the new price applies from your next renewal.</li>
         </ul>
@@ -404,8 +405,9 @@ export default {
         <p>You let us show your text, photos and logo on {brand}, including in the preview that appears when someone shares your page, for as long as your listing is on the site. You keep ownership of them.</p>
         <h2>5. Refunds</h2>
         <ul>
-          <li>Before your listing is published, you can cancel and get a full refund.</li>
-          <li>After it is published, payments are not refundable. We still fix any mistake in your listing for free.</li>
+          <li>Before your listing is published, you get a full refund if you cancel or if we decide not to publish it.</li>
+          <li>After it is published, payments are not refundable, even if you ask us to take it down. We still fix any mistake in your listing for free.</li>
+          <li>A renewal is not refundable once we have extended your listing. If you pay twice or pay too much by mistake, we return the extra.</li>
           <li>If we remove your listing or close {brand} for a reason that is not your fault, we refund the full months left on your package.</li>
           <li>If we remove a listing because it breaks these terms, there is no refund.</li>
         </ul>
@@ -437,7 +439,7 @@ export default {
       description: 'How {brand} handles personal information, and your rights under the Data Privacy Act.',
       lead: 'What we collect, how we use it, and your rights under the Data Privacy Act.',
       html: `
-        <p>Last updated: 13 December 2026</p>
+        <p>Last updated: 22 December 2026</p>
         <p>This policy explains what personal information {brand} collects, why, and your rights under the Data Privacy Act of 2012 (Republic Act No. 10173).</p>
         <h2>1. Who is responsible</h2>
         <p>{brand} is run by {owner}, based in {address}. {owner} decides how personal information on {brand} is used and also acts as our Data Protection Officer. Contact: {email} or {phone}.</p>
@@ -448,12 +450,13 @@ export default {
           <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab.</li>
           <li>Our hosting provider (Cloudflare) and database provider (Supabase) handle technical information such as your IP address, browser type and the pages you open, to deliver the site and protect it from abuse. Cloudflare may set a cookie for that purpose.</li>
           <li>When you tap Call, Messenger, WhatsApp, Map or a business's website, you leave {brand}. What you send there goes to the business or to that service (such as Meta or Google), not to us.</li>
+          <li>If you message, call or email us, we use your name, contact details and message only to help you.</li>
         </ul>
         <h2>3. If you list a business</h2>
         <p><strong>What we collect</strong></p>
         <ul>
           <li>Business details you ask us to publish: name, category, address and map location, phone, Messenger, WhatsApp, email, Facebook page, website, opening hours, description, services and photos.</li>
-          <li>Private details we never publish: the owner's or contact person's name, phone, Messenger and email, notes about your listing, your consent to publish and its date, and payment records (amount, date, method and reference number).</li>
+          <li>Private details we never publish: the owner's or contact person's name, phone, Messenger and email, notes about your listing, your consent to publish with its date and proof (your signed form or message), and payment records (amount, date, method and reference number).</li>
         </ul>
         <p><strong>Why we use it</strong></p>
         <ul>
@@ -462,17 +465,17 @@ export default {
           <li>To keep payment records and issue receipts, as tax rules require.</li>
           <li>To contact you about your listing and renewals. We do not use your details for unrelated marketing, and we never sell or rent them.</li>
         </ul>
-        <p>Published details are public: anyone can see them, and search engines and link previews may show them. If you ask us to remove them, we take them off {brand} right away, but copies kept by search engines can take some time to disappear.</p>
+        <p>Published details are public: anyone can see them, and search engines and link previews may show them. If you ask us to remove them, we take them off {brand} as soon as we can, but copies kept by search engines can take some time to disappear.</p>
         <h2>4. Who can see it</h2>
         <ul>
           <li>Published business details: everyone.</li>
-          <li>Private details: only {owner} and people we authorize to manage listings, through a password-protected admin area. They are kept in a part of the database that the public website cannot read.</li>
-          <li>Our service providers, Supabase (database and photo storage) and Cloudflare (website hosting), store and deliver data for us and use it only to provide their service. Their servers may be outside the Philippines.</li>
+          <li>Private details: only {owner} and people we authorize to manage listings. They are kept in a part of the database that the public website cannot read, behind a password-protected admin area. Signed forms, messages and our backup copies are kept in our own private files and accounts, never on the website.</li>
+          <li>Our service providers, Supabase (database and photo storage) and Cloudflare (website hosting), store and deliver data for us and use it only to provide their service. We may keep backup copies in private cloud storage, such as Google Drive. The servers of these services may be outside the Philippines.</li>
           <li>Government authorities, when the law requires it.</li>
         </ul>
         <h2>5. How long we keep it</h2>
         <ul>
-          <li>Business details and private contact details: while your listing is active. When it expires, it is hidden, and we keep it for up to 12 months so you can renew easily. After that, or sooner if you ask, we delete it.</li>
+          <li>Business details and private contact details: while your listing is active. When it expires, your page is hidden, and we keep the details for up to 12 months so you can renew easily. After that, or sooner if you ask, we delete them from the site, and from our backup copies when we replace those. Until we delete a photo, someone who already has its direct link can still open it, and copies saved by browsers can take some time to disappear.</li>
           <li>Payment records: for as long as Philippine tax rules require, then we delete them.</li>
           <li>Technical logs: kept by Cloudflare and Supabase for a limited time under their own policies.</li>
         </ul>
