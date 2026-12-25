@@ -1,8 +1,41 @@
 // Small UI helpers for the admin: toasts, dialogs, formatting.
 import { html, mount } from '../lib/html.js';
 import { peso } from '../lib/format.js';
+import { icon } from './icons.js';
 
-export { html, mount, peso };
+export { html, mount, peso, icon };
+
+/**
+ * The dark top of a page: title, a short line under it, buttons on the right, and anything that belongs
+ * to the top (extra). The rest of the page goes in a <div class="sheet"> right after it.
+ */
+export function pageHead(title, { lead = '', actions = '', back = '', extra = '' } = {}) {
+  return html`<header class="page-head">
+    <div class="page-head__row">
+      <div class="page-head__text">${back}<h1>${title}</h1>${lead ? html`<p>${lead}</p>` : ''}</div>
+      ${actions ? html`<div class="head-actions">${actions}</div>` : ''}
+    </div>${extra}</header>`;
+}
+
+export const emptyBox = (name, title, text = '') => html`<div class="empty-state"><span class="tile">${icon(name)}</span>
+  <p><strong>${title}</strong></p>${text ? html`<p class="muted">${text}</p>` : ''}</div>`;
+
+/** A short row that opens its own form (Categories, Packages). id is the database id; none for a new one. */
+export const editRow = ({ id, tile, title, note = '', tags = '', body }) => html`<details class="edit-row" id="row-${id}">
+  <summary><span class="tile tile--teal" aria-hidden="true">${tile}</span>
+    <span class="edit-row__text"><strong>${title}</strong>${note ? html`<span class="muted small">${note}</span>` : ''}</span>
+    ${tags}<span class="edit-row__act">${icon('pencil')}<span>Edit</span></span></summary>
+  <div class="edit-row__body">${body}</div></details>`;
+
+/** The "Add" button at the top (#add) shows and hides the empty form (#add-box). */
+export function wireAdd(el) {
+  const btn = el.querySelector('#add'); const box = el.querySelector('#add-box');
+  btn.addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) box.querySelector('input').focus();
+  });
+}
 
 export function toast(message, type = 'ok') {
   let box = document.getElementById('toasts');

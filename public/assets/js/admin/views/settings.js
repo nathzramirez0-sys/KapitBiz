@@ -1,12 +1,12 @@
 // Settings: delete sample data, change password.
 import { sb, must, removePhotoFiles } from '../sb.js';
-import { html, mount, toast, confirmDialog } from '../ui.js';
+import { html, mount, toast, confirmDialog, pageHead } from '../ui.js';
 import { config } from '../../config.js';
 
 export default async function settings(el, { user }) {
   const { count: samples } = await sb.from('businesses').select('id', { count: 'exact', head: true }).eq('is_sample', true);
 
-  mount(el, html`<h1>Settings</h1>
+  mount(el, html`${pageHead('Settings')}<div class="sheet"><div class="form-page">
     <section class="panel">
       <h2>Sample data</h2>
       <p>${samples ? `There are ${samples} sample listings (marked "Sample").` : 'No sample listings left.'}
@@ -17,9 +17,9 @@ export default async function settings(el, { user }) {
       <h2>Your account</h2>
       <p class="muted">Signed in as ${user.email}.</p>
       <form id="pw" class="inline-form">
-        <label class="field-label" for="new-pw">New password (at least 10 characters)</label>
-        <input id="new-pw" class="input" type="password" minlength="10" autocomplete="new-password" required>
-        <button class="btn btn-primary btn-small" type="submit">Change password</button>
+        <div class="field"><label class="field-label" for="new-pw">New password (at least 10 characters)</label>
+          <input id="new-pw" class="input" type="password" minlength="10" autocomplete="new-password" required></div>
+        <button class="btn btn-primary" type="submit">Change password</button>
       </form>
     </section>
     <section class="panel">
@@ -27,7 +27,7 @@ export default async function settings(el, { user }) {
       <p>Brand name, contact details, colors and the Supabase address live in <code>public/assets/js/config.js</code>.
         Website text lives in <code>public/assets/js/i18n/en.js</code>. Edit them in GitHub and the site updates after deploy.</p>
       <p class="muted small">Supabase project: ${config.supabase.url}</p>
-    </section>`);
+    </section></div></div>`);
 
   el.querySelector('#del-samples').addEventListener('click', async () => {
     const ok = await confirmDialog({

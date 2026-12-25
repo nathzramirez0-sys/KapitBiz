@@ -1,6 +1,6 @@
 // Manage locations: search, activate/deactivate, re-import the PSGC CSV.
 import { sb, must, mustCount } from '../sb.js';
-import { html, mount, toast, confirmDialog, errorBox } from '../ui.js';
+import { html, mount, toast, confirmDialog, errorBox, pageHead, emptyBox, icon } from '../ui.js';
 import { csvToObjects, LOCATION_COLUMNS } from '../csv.js';
 
 const PAGE = 50;
@@ -13,23 +13,23 @@ export default async function locations(el) {
   const f = { q: '', region: '', province: '', active: '', page: 0 };
 
   mount(el, html`
-    <h1>Locations</h1>
-    <p class="muted">All Philippine regions, provinces and cities/municipalities from the PSGC.
-      Deactivated places cannot be chosen anywhere. Browse menus on the site already show only places with live listings.</p>
-    <details class="panel"><summary><strong>Re-import from CSV (refresh PSGC data)</strong></summary>
-      <p class="small">Use the file made by <code>node scripts/psgc/import-psgc.mjs</code> (<code>data/psgc/locations.csv</code>). Existing places are updated by PSGC code; nothing is deleted; deactivated places stay deactivated.</p>
-      <input type="file" id="csv" accept=".csv,text/csv" class="input">
-      <div id="import-result" aria-live="polite"></div>
-    </details>
-    <form class="admin-filters" id="lf">
-      <div class="field"><label class="field-label" for="q">Search</label><input class="input" id="q" type="search" placeholder="Town name"></div>
+    ${pageHead('Locations', { lead: 'Every city and municipality in the Philippines. Untick one and it cannot be chosen anywhere.' })}
+    <div class="sheet"><form class="panel filters__grid filters__grid--places" id="lf">
+      <div class="field"><label class="field-label" for="q">Search</label><div class="search">${icon('search')}<input class="input" id="q" type="search" placeholder="Town name"></div></div>
       <div class="field"><label class="field-label" for="region">Region</label><select class="input" id="region">
         <option value="">All</option>${regions.map((r) => html`<option value="${r.id}">${r.name}</option>`)}</select></div>
       <div class="field"><label class="field-label" for="province">Province</label><select class="input" id="province"></select></div>
       <div class="field"><label class="field-label" for="active">Status</label><select class="input" id="active">
         <option value="">All</option><option value="true">Active</option><option value="false">Deactivated</option></select></div>
     </form>
-    <div id="list"></div>`);
+    <div id="list"></div>
+    <section class="panel panel--rows"><details class="edit-row"><summary><span class="tile" aria-hidden="true">${icon('map')}</span>
+        <span class="edit-row__text"><strong>Re-import from CSV</strong><span class="muted small">Only when the government list of places (PSGC) changes</span></span>${icon('chevron-down')}</summary>
+      <div class="edit-row__body"><p class="small">Use the file made by <code>node scripts/psgc/import-psgc.mjs</code> (<code>data/psgc/locations.csv</code>). Existing places are updated by PSGC code; nothing is deleted; deactivated places stay deactivated.</p>
+      <label class="field-label" for="csv">Locations file (CSV)</label>
+      <input type="file" id="csv" accept=".csv,text/csv" class="input">
+      <div id="import-result" aria-live="polite"></div></div>
+    </details></section></div>`);
 
   const $ = (s) => el.querySelector(s);
   const fillProvinces = () => {
@@ -48,20 +48,20 @@ export default async function locations(el) {
     try {
       const { data, count } = await mustCount(q);
       const pages = Math.max(1, Math.ceil(count / PAGE));
-      mount($('#list'), html`<p class="muted">${count} places</p>
-        <div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Type</th><th>Province / region</th><th>PSGC code</th><th>Active</th></tr></thead>
+      mount($('#list'), html`<p class="muted result-count" role="status">${count} places</p>
+        ${data.length ? html`<section class="panel panel--table"><table class="table stack stack--place"><thead><tr><th>Name</th><th>Type</th><th>Province / region</th><th>PSGC code</th><th>Active</th></tr></thead>
         <tbody>${data.map((l) => html`<tr>
-          <td><strong>${l.name}</strong><div class="muted small">/${l.area_slug}/${l.slug}</div></td>
+          <td class="c-name"><strong>${l.name}</strong><div class="muted small">/${l.area_slug}/${l.slug}</div></td>
           <td>${l.type === 'city' ? 'City' : 'Municipality'}</td>
           <td>${l.province?.name || html`<span class="muted">(no province)</span>`}<div class="muted small">${l.region?.name}</div></td>
-          <td class="small">${l.psgc_code}</td>
-          <td><label class="check"><input type="checkbox" data-id="${l.id}" ${l.is_active ? 'checked' : ''}> <span class="sr-only">Active: ${l.name}</span></label></td>
-        </tr>`)}</tbody></table></div>
-        <div class="pager"><button class="btn btn-ghost btn-small" id="prev" type="button" ${f.page === 0 ? 'disabled' : ''}>← Previous</button>
+          <td class="small" data-l="PSGC code">${l.psgc_code}</td>
+          <td class="c-status"><label class="check"><input type="checkbox" data-id="${l.id}" ${l.is_active ? 'checked' : ''}> <span><span class="on-card">Active</span><span class="sr-only"> ${l.name}</span></span></label></td>
+        </tr>`)}</tbody></table></section>` : emptyBox('search-x', 'No places found', 'Try another name or province.')}
+        ${pages > 1 ? html`<div class="pager"><button class="btn btn-ghost btn-small" id="prev" type="button" ${f.page === 0 ? 'disabled' : ''}>${icon('chevron-left')}Previous</button>
           <span class="muted">Page ${f.page + 1} of ${pages}</span>
-          <button class="btn btn-ghost btn-small" id="next" type="button" ${f.page + 1 >= pages ? 'disabled' : ''}>Next →</button></div>`);
-      $('#prev').addEventListener('click', () => { f.page -= 1; load(); });
-      $('#next').addEventListener('click', () => { f.page += 1; load(); });
+          <button class="btn btn-ghost btn-small" id="next" type="button" ${f.page + 1 >= pages ? 'disabled' : ''}>Next${icon('chevron-right')}</button></div>` : ''}`);
+      $('#prev')?.addEventListener('click', () => { f.page -= 1; load(); });
+      $('#next')?.addEventListener('click', () => { f.page += 1; load(); });
       $('#list').querySelectorAll('[data-id]').forEach((cb) => cb.addEventListener('change', async () => {
         try { await must(sb.from('locations').update({ is_active: cb.checked }).eq('id', cb.dataset.id)); toast(cb.checked ? 'Activated.' : 'Deactivated.'); }
         catch (err) { cb.checked = !cb.checked; toast(err.message, 'error'); }

@@ -6,8 +6,9 @@
  */
 import { config, isConfigured } from '../config.js';
 import { sb, must } from './sb.js';
-import { html, mount, toast, errorBox } from './ui.js';
-import { wordmark } from '../components/layout.js';
+import { html, mount, toast, errorBox, pageHead, icon } from './ui.js';
+import { logoMark } from '../components/layout.js';
+import { countDue } from './due.js';
 
 const views = {
   '': () => import('./views/dashboard.js'),
@@ -21,11 +22,16 @@ const views = {
   settings: () => import('./views/settings.js'),
 };
 
-const NAV = [
-  ['#/', 'Dashboard'], ['#/listings', 'Listings'], ['#/listings/new', '+ Add'], ['#/expiring', 'Expiring'],
-  ['#/payments', 'Payments'], ['#/locations', 'Locations'], ['#/categories', 'Categories'],
-  ['#/packages', 'Packages'], ['#/settings', 'Settings'],
+// Everyday pages, then the ones you set up once. [address, name, icon]
+const DAILY = [
+  ['#/', 'Dashboard', 'house'], ['#/listings', 'Listings', 'store'],
+  ['#/expiring', 'Expiring', 'clock'], ['#/payments', 'Payments', 'wallet'],
 ];
+const SETUP = [
+  ['#/packages', 'Packages', 'package'], ['#/categories', 'Categories', 'tag'],
+  ['#/locations', 'Locations', 'map-pin'], ['#/settings', 'Settings', 'settings'],
+];
+const ADD = '#/listings/new';
 
 const app = document.getElementById('admin-app');
 for (const [k, v] of Object.entries(config.colors)) {
@@ -41,19 +47,70 @@ function parseHash() {
   return { view: parts[0] || '', params: {}, query };
 }
 
+function brand() {
+  const b = config.brand;
+  return b.logoUrl ? html`<img src="${b.logoUrl}" alt="${b.name}" width="140" height="32">`
+    : html`${logoMark()}<span class="brand__name">${b.wordmark.first}<em>${b.wordmark.second}</em></span>`;
+}
+
+const navLink = ([href, label, name]) => html`<a href="${href}" data-nav>${icon(name)}<span>${label}</span>${href === '#/expiring'
+  ? html`<span class="count" data-due hidden></span>` : ''}</a>`;
+const navList = (items) => items.map((it) => html`<li>${navLink(it)}</li>`);
+
+/** The frame around every page: side menu on a computer; top bar, bottom menu and "More" on a phone. */
 function shell() {
   mount(app, html`
-    <header class="admin-bar">
-      <a href="#/" class="brand-link">${wordmark()} <span class="admin-tag">Admin</span></a>
-      <div class="admin-user">
-        <span class="muted small">${currentUser.email}</span>
-        <a class="btn btn-ghost btn-small" href="/" target="_blank" rel="noopener">View site</a>
-        <button class="btn btn-ghost btn-small" type="button" id="sign-out">Sign out</button>
+    <button type="button" class="skip-link" id="skip">Skip to the page</button>
+    <div class="shell">
+      <aside class="side">
+        <a class="brand" href="#/" aria-label="${config.brand.name} admin dashboard">${brand()}</a>
+        <a class="btn btn-accent side__add" href="${ADD}" data-nav>${icon('plus')}Add business</a>
+        <nav class="admin-nav" aria-label="Admin"><ul>${navList(DAILY)}</ul>
+          <p class="side__group" id="nav-setup">Setup</p><ul aria-labelledby="nav-setup">${navList(SETUP)}</ul></nav>
+        <div class="side__foot">
+          <a class="side__site" href="/" target="_blank" rel="noopener">${icon('external-link')}<span>View site</span></a>
+          <div class="side__me"><span class="avatar" aria-hidden="true">${icon('user')}</span>
+            <div><span class="side__mail">${currentUser.email}</span>
+              <button class="linklike" type="button" id="sign-out" data-sign-out>Sign out</button></div></div>
+        </div>
+      </aside>
+      <div class="stage">
+        <div class="topbar"><a class="brand" href="#/" aria-label="${config.brand.name} admin dashboard">${brand()}</a>
+          <a class="btn btn-glass btn-small" href="/" target="_blank" rel="noopener">View site ${icon('arrow-up-right')}</a></div>
+        <main id="view" class="admin-main" tabindex="-1"></main>
       </div>
-    </header>
-    <nav class="admin-nav" aria-label="Admin"><ul>${NAV.map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}</ul></nav>
-    <main id="view" class="admin-main" tabindex="-1"></main>`);
-  app.querySelector('#sign-out').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#/'; });
+      <nav class="dock" aria-label="Quick menu">
+        <a href="#/" data-nav>${icon('house')}<span>Home</span></a>
+        <a href="#/listings" data-nav>${icon('store')}<span>Listings</span></a>
+        <a class="dock__add" href="${ADD}" data-nav>${icon('plus')}<span class="sr-only">Add business</span></a>
+        <a href="#/expiring" data-nav>${icon('clock')}<span>Expiring</span><span class="count" data-due hidden></span></a>
+        <button type="button" id="more" aria-haspopup="dialog">${icon('menu')}<span>More</span></button>
+      </nav>
+      <dialog class="more" aria-label="More pages">
+        <ul>${navList([DAILY[3], ...SETUP])}
+          <li><button type="button" data-sign-out>${icon('log-out')}<span>Sign out</span></button></li></ul>
+        <button type="button" class="btn btn-ghost btn-block" data-close>Close</button>
+      </dialog>
+    </div>`);
+  showDue();
+  const more = app.querySelector('.more');
+  app.querySelector('#more').addEventListener('click', () => more.showModal());
+  more.addEventListener('click', (e) => { if (e.target === more || e.target.closest('a, button')) more.close(); });
+  app.querySelector('#skip').addEventListener('click', () => document.getElementById('view').focus());
+  app.querySelectorAll('[data-sign-out]').forEach((b) => b.addEventListener('click', async () => {
+    await sb.auth.signOut();
+    location.hash = '#/';
+  }));
+}
+
+/** The number next to Expiring: listings that expired lately or end within a week. */
+async function showDue() {
+  let n;
+  try { n = await countDue(); } catch { return; }   // the page itself reports connection problems
+  document.querySelectorAll('[data-due]').forEach((el) => {
+    mount(el, html`${n}<span class="sr-only"> need renewing</span>`);
+    el.hidden = !n;
+  });
 }
 
 async function route() {
@@ -61,7 +118,7 @@ async function route() {
   const { view, params, query } = parseHash();
   const el = document.getElementById('view');
   if (!el) return;
-  document.querySelectorAll('.admin-nav a').forEach((a) => {
+  document.querySelectorAll('[data-nav]').forEach((a) => {
     const target = a.getAttribute('href').replace(/^#\/?/, '');
     const active = (view === 'edit' && !params.id && target === 'listings/new')
       || (view === 'edit' && params.id && target === 'listings')
@@ -69,19 +126,21 @@ async function route() {
     if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   // Browser tab: the page's name (views/edit.js then puts the listing's name in)
-  const label = NAV.find(([href]) => href === `#/${view}`)?.[1];
+  const label = [...DAILY, ...SETUP].find(([href]) => href === `#/${view}`)?.[1];
   document.title = label ? `${label} | KapitBiz Admin` : 'KapitBiz Admin';
   // Every page draws into a box of its own. If you leave before it has loaded, its box is no longer on
   // the screen, so whatever arrives late can't replace the page you went to.
   const page = document.createElement('div');
   el.replaceChildren(page);
-  mount(page, html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</div>`);
+  mount(page, html`${pageHead(label || 'Listing')}<div class="sheet"><div class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</div></div>`);
+  document.getElementById('more').classList.toggle('is-current', view === 'payments' || SETUP.some(([href]) => href === `#/${view}`));
+  document.body.classList.toggle('is-form', view === 'edit');   // the Save bar takes the bottom menu's place
   try {
     const mod = await (views[view] || views[''])();
     await mod.default(page, { params, query, user: currentUser });
   } catch (err) {
     console.error(err);
-    mount(page, errorBox(err));
+    mount(page, html`${pageHead(label || 'Listing')}<div class="sheet">${errorBox(err)}</div>`);
   }
   if (page.isConnected) window.scrollTo(0, 0);
 }
@@ -91,7 +150,7 @@ function loginView(message = '') {
   mount(app, html`
     <div class="login">
       <div class="login-card">
-        <p class="login-brand">${wordmark()} <span class="admin-tag">Admin</span></p>
+        <p class="brand">${brand()}<span class="admin-tag">Admin</span></p>
         <h1>Sign in</h1>
         ${message ? html`<p class="notice">${message}</p>` : ''}
         <form id="login-form">
@@ -174,7 +233,7 @@ async function onSession(session) {
 async function start() {
   if (!isConfigured() || !sb) {
     mount(app, html`<div class="login"><div class="login-card">
-      <p class="login-brand">${wordmark()} <span class="admin-tag">Admin</span></p>
+      <p class="brand">${brand()}<span class="admin-tag">Admin</span></p>
       <h1>Setup needed</h1>
       <p>Add your Supabase project URL and anon/publishable key to <code>public/assets/js/config.js</code>, then reload. See README, step 5.</p>
       <p class="muted small">The demo server (<code>npm run demo</code>) only previews the public site; the admin needs a real Supabase project.</p>
@@ -193,5 +252,6 @@ if (sb) {
     if (event === 'SIGNED_OUT') { currentUser = null; sessionCheck = null; loginView(); }
   });
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => { route(); if (currentUser) showDue(); });
+window.addEventListener('kb:renewed', showDue);   // from views/renew.js
 start();

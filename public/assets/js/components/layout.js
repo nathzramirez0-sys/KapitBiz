@@ -5,13 +5,6 @@ import { t } from '../i18n/index.js';
 import { telHref, mailHref, messengerHref } from '../lib/format.js';
 import { icon } from './icons.js';
 
-/** The old text wordmark. Still used by the admin dashboard (base.css/admin.css styles). */
-export function wordmark() {
-  const b = config.brand;
-  if (b.logoUrl) return html`<img src="${b.logoUrl}" alt="${b.name}" class="logo-img" width="140" height="32">`;
-  return html`<span class="wordmark" aria-label="${b.name}"><span>${b.wordmark.first}</span><strong>${b.wordmark.second}</strong></span>`;
-}
-
 /**
  * The logo mark (two interlinked rings on the teal tile), inline so it stays crisp and needs no
  * request. Same drawing as /assets/img/logo-mark.svg, the source of truth (also favicon.svg); keep

@@ -1,9 +1,10 @@
 import { sb, must, mustCount, listingState, manilaToday, addDays } from '../sb.js';
-import { html, mount, statePill, fmtDate, errorBox } from '../ui.js';
+import { html, mount, statePill, fmtDate, errorBox, pageHead, emptyBox, icon } from '../ui.js';
 import { placeSearch } from '../../components/place-search.js';
 import { openRenew } from './renew.js';
 
 const PAGE = 50;
+const SCOPE = { city: 'its city', province: 'its province', nationwide: 'nationwide' };
 const opt = (v, label, sel) => html`<option value="${v}" ${String(sel) === String(v) ? 'selected' : ''}>${label}</option>`;
 
 export default async function listings(el, { query }) {
@@ -12,36 +13,47 @@ export default async function listings(el, { query }) {
     region: query.get('region') || '', province: query.get('province') || '', city: null,
     expiry: query.get('expiry') || '', sort: query.get('sort') || 'expiry', page: 0,
   };
-  const [cats, pkgs, regions, provinces] = await Promise.all([
+  const [cats, pkgs, regions, provinces, stats] = await Promise.all([
     must(sb.from('categories').select('id,name').order('sort_order')),
     must(sb.from('packages').select('id,name').order('sort_order')),
     must(sb.from('regions').select('id,name').order('sort_order')),
     must(sb.from('provinces').select('id,name,region_id').order('name')),
+    must(sb.rpc('admin_stats')).catch(() => null),   // only for the numbers on the status buttons
   ]);
 
-  mount(el, html`
-    <div class="section-head"><h1>Listings</h1><a class="btn btn-primary btn-small" href="#/listings/new">+ Add a business</a></div>
-    <form class="admin-filters" id="lf">
-      <div class="field"><label class="field-label" for="lf-q">Search name</label><input id="lf-q" class="input" type="search" value="${f.q}"></div>
-      <div class="field"><label class="field-label" for="lf-state">Status</label><select id="lf-state" class="input">
-        ${opt('', 'All', f.state)}${opt('live', 'Live (active, not expired)', f.state)}${opt('expiring', 'Expiring in 7 days', f.state)}
-        ${opt('expired', 'Expired', f.state)}${opt('draft', 'Draft', f.state)}${opt('hidden', 'Hidden', f.state)}${opt('sample', 'Sample data', f.state)}</select></div>
-      <div class="field"><label class="field-label" for="lf-expiry">Expiry</label><select id="lf-expiry" class="input">
-        ${opt('', 'Any', f.expiry)}${opt('7', 'Within 7 days', f.expiry)}${opt('30', 'Within 30 days', f.expiry)}
-        ${opt('past', 'Already passed', f.expiry)}${opt('none', 'No expiry date', f.expiry)}</select></div>
-      <div class="field"><label class="field-label" for="lf-pkg">Package</label><select id="lf-pkg" class="input">
-        ${opt('', 'All', f.pkg)}${pkgs.map((p) => opt(p.id, p.name, f.pkg))}</select></div>
-      <div class="field"><label class="field-label" for="lf-cat">Category</label><select id="lf-cat" class="input">
-        ${opt('', 'All', f.cat)}${cats.map((c) => opt(c.id, c.name, f.cat))}</select></div>
-      <div class="field"><label class="field-label" for="lf-region">Region</label><select id="lf-region" class="input">
-        ${opt('', 'All', f.region)}${regions.map((r) => opt(r.id, r.name, f.region))}</select></div>
-      <div class="field"><label class="field-label" for="lf-province">Province</label><select id="lf-province" class="input"></select></div>
-      <div class="field" id="lf-city"></div>
-      <div class="field"><label class="field-label" for="lf-sort">Sort by</label><select id="lf-sort" class="input">
-        ${opt('expiry', 'Expiry date (soonest first)', f.sort)}${opt('expiry_desc', 'Expiry date (latest first)', f.sort)}
-        ${opt('newest', 'Newest', f.sort)}${opt('name', 'Name', f.sort)}</select></div>
+  // Status buttons with how many there are of each. Sample is shown only while there are samples.
+  const TABS = [['', 'All', null], ['live', 'Live', stats?.live], ['expiring', 'Ending in 7 days', stats?.expiring_7], ['expired', 'Expired', stats?.expired],
+    ['draft', 'Drafts', stats?.drafts], ['hidden', 'Hidden', stats?.hidden], ...(stats?.samples || f.state === 'sample' ? [['sample', 'Samples', stats?.samples]] : [])];
+
+  mount(el, html`${pageHead('Listings')}
+    <div class="sheet"><form class="filters" id="lf" role="search">
+      <div class="filters__top">
+        <div class="search">${icon('search')}<label class="sr-only" for="lf-q">Search name</label>
+          <input id="lf-q" class="input" type="search" placeholder="Search name" value="${f.q}"></div>
+        <button class="btn" type="button" id="lf-more" aria-expanded="false" aria-controls="lf-panel">${icon('sliders-horizontal')}Filters<span class="count" id="lf-n" hidden></span></button>
+      </div>
+      <div class="tabs" role="group" aria-label="Status">${TABS.map(([v, label, n]) => html`<button type="button" class="tab" data-state="${v}" aria-pressed="${f.state === v}">${label}${n == null ? '' : html` <span>${n}</span>`}</button>`)}</div>
+      <div class="panel filters__panel" id="lf-panel" hidden>
+        <div class="filters__grid">
+          <div class="field"><label class="field-label" for="lf-sort">Sort by</label><select id="lf-sort" class="input">
+            ${opt('expiry', 'Expiry date (soonest first)', f.sort)}${opt('expiry_desc', 'Expiry date (latest first)', f.sort)}
+            ${opt('newest', 'Newest', f.sort)}${opt('name', 'Name', f.sort)}</select></div>
+          <div class="field"><label class="field-label" for="lf-expiry">Expiry</label><select id="lf-expiry" class="input">
+            ${opt('', 'Any', f.expiry)}${opt('7', 'Within 7 days', f.expiry)}${opt('30', 'Within 30 days', f.expiry)}
+            ${opt('past', 'Already passed', f.expiry)}${opt('none', 'No expiry date', f.expiry)}</select></div>
+          <div class="field"><label class="field-label" for="lf-pkg">Package</label><select id="lf-pkg" class="input">
+            ${opt('', 'All', f.pkg)}${pkgs.map((p) => opt(p.id, p.name, f.pkg))}</select></div>
+          <div class="field"><label class="field-label" for="lf-cat">Category</label><select id="lf-cat" class="input">
+            ${opt('', 'All', f.cat)}${cats.map((c) => opt(c.id, c.name, f.cat))}</select></div>
+          <div class="field"><label class="field-label" for="lf-region">Region</label><select id="lf-region" class="input">
+            ${opt('', 'All', f.region)}${regions.map((r) => opt(r.id, r.name, f.region))}</select></div>
+          <div class="field"><label class="field-label" for="lf-province">Province</label><select id="lf-province" class="input"></select></div>
+          <div class="field" id="lf-city"></div>
+        </div>
+        <button class="btn btn-ghost btn-small" type="button" id="lf-clear">Clear filters</button>
+      </div>
     </form>
-    <div id="lt"></div>`);
+    <div id="lt"></div></div>`);
 
   const $ = (s) => el.querySelector(s);
   const fillProvinces = () => {
@@ -54,10 +66,20 @@ export default async function listings(el, { query }) {
     fetcher: (q) => must(sb.rpc('search_places', { p_q: q, p_limit: 25 })),
     onSelect: (p) => { f.city = p?.id ?? null; f.page = 0; load(); },
   });
-  void city;
 
+  // How many filters inside the closed panel are in use (sorting is not a filter)
+  const showUsed = () => {
+    const n = [f.expiry, f.pkg, f.cat, f.region, f.province, f.city].filter(Boolean).length;
+    $('#lf-n').hidden = !n;
+    mount($('#lf-n'), html`${n}<span class="sr-only"> in use</span>`);
+    el.querySelectorAll('[data-state]').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.state === f.state)));
+  };
+
+  let turn = 0;
   async function load() {
     const box = $('#lt');
+    const mine = ++turn;
+    showUsed();
     const today = manilaToday();
     let q = sb.from('businesses').select(
       'id, slug, name, status, starts_at, expires_at, is_featured, featured_scope, is_sample, created_at, package_id,'
@@ -65,7 +87,7 @@ export default async function listings(el, { query }) {
       { count: 'exact' },
     );
     if (f.q) q = q.ilike('name', `%${f.q.replace(/[%_]/g, '')}%`);
-    if (f.state === 'live') q = q.eq('status', 'active').or(`expires_at.is.null,expires_at.gte.${today}`);
+    if (f.state === 'live') q = q.eq('status', 'active').or(`expires_at.is.null,expires_at.gte.${today}`).or(`starts_at.is.null,starts_at.lte.${today}`);
     if (f.state === 'expiring') q = q.eq('status', 'active').gte('expires_at', today).lte('expires_at', addDays(today, 7));
     if (f.state === 'expired') q = q.eq('status', 'active').lt('expires_at', today);
     if (f.state === 'draft' || f.state === 'hidden') q = q.eq('status', f.state);
@@ -85,29 +107,30 @@ export default async function listings(el, { query }) {
 
     try {
       const { data, count } = await mustCount(q);
+      if (mine !== turn) return;   // a newer search is already running
       const pages = Math.max(1, Math.ceil(count / PAGE));
       mount(box, html`
-        <p class="muted">${count} listing${count === 1 ? '' : 's'}</p>
-        ${data.length ? html`<div class="table-wrap"><table class="table">
-          <thead><tr><th>Business</th><th>Location</th><th>Package</th><th>Status</th><th>Expires</th><th><span class="sr-only">Actions</span></th></tr></thead>
-          <tbody>${data.map((b) => html`<tr>
-            <td><a href="#/listings/${b.id}"><strong>${b.name}</strong></a>
-              <div class="muted small">${b.category?.name}${b.is_featured ? html` · ★ Featured (${b.featured_scope})` : ''}${b.is_sample ? ' · SAMPLE' : ''}</div></td>
-            <td>${b.location?.name}<div class="muted small">${b.province?.name || b.region?.name}</div></td>
-            <td>${b.package?.name || '—'}</td>
-            <td>${statePill(listingState(b, today))}</td>
-            <td>${fmtDate(b.expires_at)}</td>
-            <td class="row-actions">
-              <a class="btn btn-ghost btn-small" href="#/listings/${b.id}">Edit</a>
-              <button class="btn btn-ghost btn-small" type="button" data-renew="${b.id}">Renew</button>
-              <a class="btn btn-ghost btn-small" href="/b/${b.slug}" target="_blank" rel="noopener">View</a>
-            </td></tr>`)}</tbody></table></div>
-          <div class="pager">
-            <button class="btn btn-ghost btn-small" type="button" id="prev" ${f.page === 0 ? 'disabled' : ''}>← Previous</button>
+        <p class="muted result-count" role="status">${count} listing${count === 1 ? '' : 's'}</p>
+        ${data.length ? html`<section class="panel panel--table"><table class="table stack stack--listing">
+          <thead><tr><th>Business</th><th>Location</th><th>Package</th><th>Status</th><th>Ends</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>${data.map((b) => { const state = listingState(b, today); const onSite = state.key === 'live' || state.key === 'expiring'; return html`<tr>
+            <td class="c-name"><a href="#/listings/${b.id}">${b.name}</a>
+              <div class="muted small">${b.category?.name}${b.is_featured ? html` · <span class="star">★ Featured</span> (${SCOPE[b.featured_scope] || b.featured_scope})` : ''}${b.is_sample ? ' · Sample' : ''}</div></td>
+            <td>${b.location?.name}<span class="muted small c-area">${b.province?.name || b.region?.name}</span></td>
+            <td data-l="Package">${b.package?.name || '—'}</td>
+            <td class="c-status">${statePill(state)}</td>
+            <td class="c-date" data-l="Ends">${fmtDate(b.expires_at)}</td>
+            <td class="c-act"><div class="row-actions">
+              <button class="btn btn-small ${state.key === 'expired' || state.key === 'expiring' ? 'btn-primary' : 'btn-soft'}" type="button" data-renew="${b.id}">Renew<span class="sr-only"> ${b.name}</span></button>
+              <a class="btn btn-ghost btn-small" href="#/listings/${b.id}">Edit<span class="sr-only"> ${b.name}</span></a>
+              ${onSite ? html`<a class="btn btn-ghost btn-small" href="/b/${b.slug}" target="_blank" rel="noopener">View<span class="sr-only"> ${b.name} on the site</span></a>` : ''}
+            </div></td></tr>`; })}</tbody></table></section>
+          ${pages > 1 ? html`<div class="pager">
+            <button class="btn btn-ghost btn-small" type="button" id="prev" ${f.page === 0 ? 'disabled' : ''}>${icon('chevron-left')}Previous</button>
             <span class="muted">Page ${f.page + 1} of ${pages}</span>
-            <button class="btn btn-ghost btn-small" type="button" id="next" ${f.page + 1 >= pages ? 'disabled' : ''}>Next →</button>
-          </div>`
-          : html`<p class="empty-state">No listings match these filters.</p>`}`);
+            <button class="btn btn-ghost btn-small" type="button" id="next" ${f.page + 1 >= pages ? 'disabled' : ''}>Next${icon('chevron-right')}</button>
+          </div>` : ''}`
+          : emptyBox('search-x', 'No listings here', 'Try another status, or clear the filters.')}`);
       box.querySelector('#prev')?.addEventListener('click', () => { f.page -= 1; load(); });
       box.querySelector('#next')?.addEventListener('click', () => { f.page += 1; load(); });
       box.querySelectorAll('[data-renew]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -115,16 +138,30 @@ export default async function listings(el, { query }) {
         if (await openRenew(b)) load();
       }));
     } catch (err) {
-      mount(box, errorBox(err));
+      if (mine === turn) mount(box, errorBox(err));
     }
   }
 
   let timer;
   $('#lf-q').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value.trim(); f.page = 0; load(); }, 300); });
   $('#lf').addEventListener('submit', (e) => e.preventDefault());
-  for (const [id, key] of [['#lf-state', 'state'], ['#lf-expiry', 'expiry'], ['#lf-pkg', 'pkg'], ['#lf-cat', 'cat'], ['#lf-province', 'province'], ['#lf-sort', 'sort']]) {
+  for (const [id, key] of [['#lf-expiry', 'expiry'], ['#lf-pkg', 'pkg'], ['#lf-cat', 'cat'], ['#lf-province', 'province'], ['#lf-sort', 'sort']]) {
     $(id).addEventListener('change', (e) => { f[key] = e.target.value; f.page = 0; load(); });
   }
   $('#lf-region').addEventListener('change', (e) => { f.region = e.target.value; f.province = ''; fillProvinces(); f.page = 0; load(); });
+  el.querySelectorAll('[data-state]').forEach((t) => t.addEventListener('click', () => { f.state = t.dataset.state; f.page = 0; load(); }));
+  const more = $('#lf-more');
+  more.addEventListener('click', () => {
+    const open = $('#lf-panel').hidden;
+    $('#lf-panel').hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+  });
+  $('#lf-clear').addEventListener('click', () => {
+    Object.assign(f, { expiry: '', pkg: '', cat: '', region: '', province: '', city: null, page: 0 });
+    for (const id of ['#lf-expiry', '#lf-pkg', '#lf-cat', '#lf-region']) $(id).value = '';
+    city.clear();
+    fillProvinces();
+    load();
+  });
   await load();
 }

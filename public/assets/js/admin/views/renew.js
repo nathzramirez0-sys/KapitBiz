@@ -28,6 +28,7 @@ async function askForConsent(b) {
   if (choice !== 'confirm') return;
   if (!here) { location.hash = `#/listings/${b.id}`; return; }
   const box = document.getElementById('consent');
+  if (box) box.closest('details').open = true;   // it is in the Owner and consent part, which may be closed
   box?.scrollIntoView({ block: 'center' });
   box?.focus({ preventScroll: true });
 }
@@ -125,6 +126,7 @@ export async function openRenew(b) {
       if (error) console.error(error);
       toast(`${first ? 'Paid' : 'Renewed'} until ${fmtDate($('#r-exp').value)} and payment logged.${error ? ' The period shown in Payments may be wrong.' : ''}${gap() === 'missing' ? ' Now tick "Featured" on the listing and choose where.' : ''}`);
       close(true);
+      window.dispatchEvent(new Event('kb:renewed'));   // the number next to Expiring (main.js)
     } catch (err) {
       btn.disabled = false;
       toast(err.message, 'error');

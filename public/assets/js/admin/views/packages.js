@@ -1,14 +1,13 @@
 // Edit packages: name, price, photo limit, features. Prices show on the public Packages page.
 import { sb, must } from '../sb.js';
-import { html, mount, toast, confirmDialog, peso } from '../ui.js';
+import { html, mount, toast, confirmDialog, peso, pageHead, editRow, wireAdd, icon } from '../ui.js';
 
 export default async function packages(el) {
   const rows = await must(sb.from('packages').select('*').order('sort_order'));
-  const form = (p) => html`<form class="panel pkg-form" data-id="${p?.id || ''}">
-    <h2>${p ? html`${p.name} <span class="muted small">${peso(p.price_php)} ${p.period_label}</span>` : 'Add a package'}</h2>
+  const form = (p) => html`<form class="pkg-form" data-id="${p?.id || ''}">
     <div class="form-grid">
       <div class="field"><label class="field-label">Name<input class="input" name="name" required value="${p?.name || ''}"></label></div>
-      <div class="field"><label class="field-label">Code (internal)<input class="input" name="code" required pattern="[a-z0-9_-]+" value="${p?.code || ''}"></label></div>
+      <div class="field"><label class="field-label">Code (internal)<input class="input" name="code" required pattern="[a-z0-9_\\-]+" value="${p?.code || ''}"></label></div>
       <div class="field"><label class="field-label">Price (₱)<input class="input" name="price_php" type="number" min="0" step="0.01" required value="${p?.price_php ?? 0}"></label></div>
       <div class="field"><label class="field-label">Price label<input class="input" name="period_label" value="${p?.period_label || 'per year'}"></label></div>
       <div class="field"><label class="field-label">Length (months)<input class="input" name="duration_months" type="number" min="1" max="60" value="${p?.duration_months ?? 12}"></label></div>
@@ -22,13 +21,26 @@ export default async function packages(el) {
         <label class="check"><input type="checkbox" name="is_active" ${!p || p.is_active ? 'checked' : ''}> Shown on the site</label>
       </div>
     </div>
-    <div class="row-actions"><button class="btn btn-primary btn-small" type="submit">${p ? 'Save' : 'Add package'}</button>
+    <div class="form-buttons"><button class="btn btn-primary btn-small" type="submit">${p ? 'Save' : 'Add package'}</button>
       ${p ? html`<button class="btn btn-danger btn-small" type="button" data-del>Delete</button>` : ''}</div>
   </form>`;
 
-  mount(el, html`<h1>Packages</h1>
-    <p class="muted">These prices appear on the public Packages page. Changing a price does not change what existing customers already paid.</p>
-    ${rows.map(form)}${form(null)}`);
+  mount(el, html`${pageHead('Packages', {
+    lead: 'These prices appear on the public Packages page.',
+    actions: html`<button class="btn btn-accent" type="button" id="add" aria-expanded="false" aria-controls="add-box">${icon('plus')}Add a package</button>`,
+  })}
+  <div class="sheet">
+    <section class="panel" id="add-box" hidden><h2>New package</h2>${form(null)}</section>
+    <section class="panel panel--rows">${rows.map((p) => editRow({
+      id: p.id, tile: icon(p.allows_featured ? 'star' : 'package'), title: html`${p.name} · ${peso(p.price_php)} ${p.period_label}`,
+      note: `${p.photo_limit} photos, ${p.duration_months} months${p.allows_featured ? ', featured placement' : ''}`,
+      tags: html`${p.is_highlighted ? html`<span class="tag">Most popular</span>` : ''}${p.is_active ? '' : html`<span class="pill pill-hidden">Not on the site</span>`}`,
+      body: form(p),
+    }))}</section>
+    <p class="muted small">Changing a price does not change what existing customers already paid.</p>
+  </div>`);
+  wireAdd(el);
+  const again = async (id) => { await packages(el); el.querySelector(`#row-${id} summary`)?.focus(); };
 
   el.querySelectorAll('form.pkg-form').forEach((f) => {
     f.addEventListener('submit', async (e) => {
@@ -46,7 +58,7 @@ export default async function packages(el) {
         else await must(sb.from('packages').insert(record));
         sessionStorage.removeItem('kb:packages');
         toast('Saved.');
-        packages(el);
+        await again(f.dataset.id);
       } catch (err) { toast(err.message, 'error'); }
     });
     f.querySelector('[data-del]')?.addEventListener('click', async () => {
