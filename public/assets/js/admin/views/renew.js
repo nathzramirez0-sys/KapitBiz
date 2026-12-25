@@ -126,7 +126,7 @@ export async function openRenew(b) {
       if (error) console.error(error);
       toast(`${first ? 'Paid' : 'Renewed'} until ${fmtDate($('#r-exp').value)} and payment logged.${error ? ' The period shown in Payments may be wrong.' : ''}${gap() === 'missing' ? ' Now tick "Featured" on the listing and choose where.' : ''}`);
       close(true);
-      window.dispatchEvent(new Event('kb:renewed'));   // the number next to Expiring (main.js)
+      window.dispatchEvent(new Event('kb:changed'));   // the number next to Expiring (main.js)
     } catch (err) {
       btn.disabled = false;
       toast(err.message, 'error');

@@ -369,6 +369,7 @@ export default async function edit(el, { params, query, open }) {
       if (b) saved = await must(sb.from('businesses').update(record).eq('id', b.id).select('id').single());
       else saved = await must(sb.from('businesses').insert(record).select('id').single());
       await must(sb.from('business_private').upsert({ business_id: saved.id, ...privRecord }));
+      window.dispatchEvent(new Event('kb:changed'));
       toast(b ? 'Saved.' : 'Listing created. Now add photos below.');
       if (!b) { location.hash = `#/listings/${saved.id}?part=photos`; return; }
       redraw();
@@ -392,6 +393,7 @@ export default async function edit(el, { params, query, open }) {
     try {
       if (choice === 'extra') {
         await must(sb.from('businesses').update({ status: 'hidden' }).eq('id', b.id));
+        window.dispatchEvent(new Event('kb:changed'));
         toast('Listing hidden.');
         redraw();
       } else if (choice === 'confirm') {

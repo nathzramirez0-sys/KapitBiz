@@ -43,6 +43,7 @@ export default async function settings(el, { user }) {
         await removePhotoFiles(photos.flatMap((p) => [p.storage_path, p.thumb_path]));
       }
       const n = await must(sb.rpc('admin_delete_sample_data'));
+      window.dispatchEvent(new Event('kb:changed'));
       toast(`Deleted ${n} sample listings.`);
       settings(el, { user });
     } catch (err) { toast(err.message, 'error'); }

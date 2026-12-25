@@ -253,5 +253,5 @@ if (sb) {
   });
 }
 window.addEventListener('hashchange', () => { route(); if (currentUser) showDue(); });
-window.addEventListener('kb:renewed', showDue);   // from views/renew.js
+window.addEventListener('kb:changed', showDue);   // sent after a renewal, save, hide or sample delete
 start();

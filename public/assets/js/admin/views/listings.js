@@ -75,6 +75,13 @@ export default async function listings(el, { query }) {
     el.querySelectorAll('[data-state]').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.state === f.state)));
   };
 
+  // After a renewal the numbers on the status buttons change too
+  const STAT = { live: 'live', expiring: 'expiring_7', expired: 'expired', draft: 'drafts', hidden: 'hidden', sample: 'samples' };
+  const recount = async () => {
+    const now = await must(sb.rpc('admin_stats')).catch(() => null);
+    if (now) el.querySelectorAll('[data-state] span').forEach((n) => { n.textContent = now[STAT[n.parentElement.dataset.state]]; });
+  };
+
   let turn = 0;
   async function load() {
     const box = $('#lt');
@@ -135,7 +142,7 @@ export default async function listings(el, { query }) {
       box.querySelector('#next')?.addEventListener('click', () => { f.page += 1; load(); });
       box.querySelectorAll('[data-renew]').forEach((btn) => btn.addEventListener('click', async () => {
         const b = data.find((x) => x.id === btn.dataset.renew);
-        if (await openRenew(b)) load();
+        if (await openRenew(b)) { load(); recount(); }
       }));
     } catch (err) {
       if (mine === turn) mount(box, errorBox(err));
