@@ -10,6 +10,7 @@ import { html, mount, toast, errorBox, pageHead, icon } from './ui.js';
 import { logoMark } from '../components/layout.js';
 import { countDue } from './due.js';
 import { hasUnsaved, okToLeave } from './unsaved.js';
+import { codeNeeded, codeField, wireCode, lostPhone, signedOut } from './twostep.js';
 
 const views = {
   '': () => import('./views/dashboard.js'),
@@ -173,7 +174,10 @@ function loginView(message = '') {
     const { error } = await sb.auth.signInWithPassword({
       email: app.querySelector('#email').value.trim(), password: app.querySelector('#password').value,
     });
-    if (error) { btn.disabled = false; btn.textContent = 'Sign in'; toast('Wrong email or password.', 'error'); }
+    if (!error) return;
+    btn.disabled = false; btn.textContent = 'Sign in';
+    toast(error.status === 429 ? 'Too many tries. Wait a few minutes, then try again.'
+      : !error.status || error.status >= 500 ? 'Could not sign in. Check your internet connection, then try again.' : 'Wrong email or password.', 'error');
   });
   app.querySelector('#forgot').addEventListener('click', async () => {
     const email = app.querySelector('#email').value.trim();
@@ -183,27 +187,78 @@ function loginView(message = '') {
   });
 }
 
+/** Two-step login: the code after the password. The password alone opens nothing, also not in the database. */
+function codeView(factor) {
+  waitingFor = factor.id;
+  document.title = 'Two-step login | KapitBiz Admin';
+  mount(app, html`<div class="login"><div class="login-card">
+    <p class="brand">${brand()}<span class="admin-tag">Admin</span></p>
+    <h1>Type your code</h1>
+    <p>Open the authenticator app on your phone and type the code for KapitBiz Admin.</p>
+    <form id="code-form" novalidate>${codeField}
+      <button class="btn btn-primary btn-block" type="submit">Continue</button></form>
+    <p class="small"><button type="button" class="linklike" id="other">Sign in with another account</button></p>
+    ${lostPhone}
+  </div></div>`);
+  wireCode(app.querySelector('#code-form'), factor.id, recheck);
+  app.querySelector('#other').addEventListener('click', signOutHere);
+}
+
+/** Only on this device; works without a connection too. */
+const signOutHere = () => sb.auth.signOut({ scope: 'local' });
+
+/** The code screen is open: is the code still needed? Not when it was typed in another tab, or when the
+ *  app was removed in Supabase (a lost phone). Draws nothing when it is, so typed numbers stay. */
+async function checkWaiting() {
+  if (!waitingFor) return;
+  try { if ((await codeNeeded())?.id === waitingFor) return; }
+  catch (err) { if (!signedOut(err)) return; }
+  if (waitingFor) recheck();
+}
+
+/** The connection failed while checking who you are. Nothing is lost: try again. */
+function retryView(err) {
+  mount(app, html`<div class="login"><div class="login-card">
+    <p class="brand">${brand()}<span class="admin-tag">Admin</span></p>
+    <h1>Could not check your sign-in</h1>
+    <p>Check your internet connection, then try again. You are still signed in.</p>
+    <p class="muted small">${err.message}</p>
+    <button class="btn btn-primary btn-block" type="button" id="again">Try again</button>
+    <p class="small"><button type="button" class="linklike" id="other">Sign out</button></p>
+  </div></div>`);
+  // A fresh page: supabase-js repeats a failed renewal from memory for a minute
+  app.querySelector('#again').addEventListener('click', () => {
+    if (navigator.onLine) location.reload(); else toast('There is still no internet connection.', 'error');
+  });
+  app.querySelector('#other').addEventListener('click', signOutHere);
+}
+
 function newPasswordView() {
+  document.title = 'New password | KapitBiz Admin';
   mount(app, html`<div class="login"><div class="login-card">
     <h1>Set a new password</h1>
     <form id="pw-form">
       <div class="field"><label class="field-label" for="pw">New password (at least 10 characters)</label>
         <input class="input" id="pw" type="password" minlength="10" autocomplete="new-password" required></div>
       <button class="btn btn-primary btn-block" type="submit">Save password</button>
-    </form></div></div>`);
+    </form>
+    <p class="small"><button type="button" class="linklike" id="keep">Keep the old password</button></p></div></div>`);
+  app.querySelector('#keep').addEventListener('click', () => { recovering = false; recheck(); });
   app.querySelector('#pw-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const { error } = await sb.auth.updateUser({ password: app.querySelector('#pw').value });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Password saved.');
-    location.hash = '#/';
-    sessionCheck = null;
-    start();
+    toast('Password saved.');   // the admin opens through USER_UPDATED, below
   });
 }
 
 // supabase-js can report the same session more than once at startup; check each user once.
 let sessionCheck = null;
+// Came here with the link from "Forgot password?". Read from the address, before supabase-js clears it:
+// its PASSWORD_RECOVERY event also reaches the other tabs, and those should stay as they are.
+let recovering = /[#&]type=recovery(&|$)/.test(location.hash);
+let waitingFor = null;    // the code screen is open: the id of the app whose code it asks for
+const recheck = () => { sessionCheck = null; waitingFor = null; return start(); };
 function handleSession(session) {
   const key = session?.user?.id || 'none';
   if (sessionCheck?.key === key) return sessionCheck.promise;
@@ -212,13 +267,21 @@ function handleSession(session) {
 }
 
 async function onSession(session) {
-  if (!session?.user) { currentUser = null; loginView(); return; }
-  // Being logged in is not enough: the account must be listed in public.admins.
-  let isAdmin = false;
+  if (!session?.user) { currentUser = null; recovering = false; loginView(); return; }
+  // Being logged in is not enough: the account must be listed in public.admins, and with two-step
+  // login on, the code must have been typed.
+  let isAdmin; let factor;
   try {
-    const row = await must(sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle());
-    isAdmin = !!row;
-  } catch (err) { console.error(err); }
+    [isAdmin, factor] = await Promise.all([
+      must(sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle()), codeNeeded()]);
+  } catch (err) {
+    console.error(err);
+    currentUser = null;
+    if (!signedOut(err)) { retryView(err); return; }   // only the connection
+    await signOutHere();
+    loginView('Please sign in again.');
+    return;
+  }
   if (!isAdmin) {
     await sb.auth.signOut();
     currentUser = null;
@@ -226,6 +289,8 @@ async function onSession(session) {
     loginView('This account is not an admin. Add it to the admins table first (see README, step 4).');
     return;
   }
+  if (factor) { currentUser = null; codeView(factor); return; }
+  if (recovering) { currentUser = null; newPasswordView(); return; }
   const first = !currentUser;
   currentUser = session.user;
   if (first) shell();
@@ -242,16 +307,20 @@ async function start() {
     </div></div>`);
     return;
   }
-  const { data } = await sb.auth.getSession();
+  const { data, error } = await sb.auth.getSession();
+  if (error && !signedOut(error)) { retryView(error); return; }   // could not renew the sign-in: no connection
   await handleSession(data.session);
 }
 
 if (sb) {
   sb.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY') { newPasswordView(); return; }
     // Defer: calling Supabase inside this callback can deadlock (supabase-js docs).
     if (event === 'SIGNED_IN' && !currentUser) setTimeout(() => handleSession(session), 0);
-    if (event === 'SIGNED_OUT') { currentUser = null; sessionCheck = null; loginView(); }
+    // SIGNED_IN also comes each time you return to this tab
+    if (event === 'SIGNED_IN' || event === 'MFA_CHALLENGE_VERIFIED') setTimeout(checkWaiting, 0);
+    // The new password is saved, here or in another tab
+    if (event === 'USER_UPDATED' && recovering) { recovering = false; setTimeout(recheck, 0); }
+    if (event === 'SIGNED_OUT') { currentUser = null; sessionCheck = null; waitingFor = null; recovering = false; loginView(); }
   });
 }
 

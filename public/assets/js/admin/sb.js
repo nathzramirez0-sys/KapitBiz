@@ -12,7 +12,7 @@ export const sb = isConfigured() && window.supabase
 const FRIENDLY = {
   23505: 'That value is already used (for example the web address/slug). Please choose another.',
   23503: 'This item is still used by other records, so it cannot be deleted. Deactivate or hide it instead.',
-  42501: 'Not allowed. Is this account listed in the admins table?',
+  42501: 'Not allowed. Sign out and sign in again. If that does not help, check that this account is in the admins table.',
   PGRST301: 'Your session expired. Please sign in again.',
 };
 
@@ -29,6 +29,16 @@ export async function must(query) {
   const { data, error } = await query;
   if (error) throw friendlyError(error);
   return data;
+}
+
+/**
+ * Await an update or delete that must change something. A row that the database does not let you change
+ * gives no error, it is just not found: then say so, instead of "Saved".
+ */
+export async function mustChange(query) {
+  const rows = await must(query.select('id'));
+  if (!rows.length) throw new Error('Nothing was changed. It may be deleted already, or you need to sign in again. Reload the page and try once more.');
+  return rows;
 }
 
 /** Same, but also returns the total row count (use with { count: 'exact' }). */

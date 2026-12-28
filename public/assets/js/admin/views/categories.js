@@ -1,5 +1,5 @@
 // Edit categories: name, web address (slug), icon, order, active.
-import { sb, must, slugify } from '../sb.js';
+import { sb, must, mustChange, slugify } from '../sb.js';
 import { html, mount, toast, confirmDialog, pageHead, editRow, wireAdd, icon } from '../ui.js';
 import { watchForm, forgetUnsaved, okToRedraw } from '../unsaved.js';
 
@@ -40,7 +40,7 @@ export default async function categories(el) {
       const record = { name: data.name.trim(), slug: slugify(data.slug || data.name), icon: data.icon.trim() || null,
         sort_order: Number(data.sort_order) || 0, is_active: form.elements.is_active.checked };
       try {
-        if (form.dataset.id) await must(sb.from('categories').update(record).eq('id', form.dataset.id));
+        if (form.dataset.id) await mustChange(sb.from('categories').update(record).eq('id', form.dataset.id));
         else await must(sb.from('categories').insert(record));
         sessionStorage.removeItem('kb:categories');
         forgetUnsaved();
@@ -51,7 +51,7 @@ export default async function categories(el) {
     form.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (await confirmDialog({ title: 'Delete this category?', body: 'Only possible if no listing uses it.', confirmLabel: 'Delete', danger: true }) !== 'confirm') return;
       if (!(await okToRedraw(form))) return;
-      try { await must(sb.from('categories').delete().eq('id', form.dataset.id)); forgetUnsaved(); toast('Deleted.'); categories(el); }
+      try { await mustChange(sb.from('categories').delete().eq('id', form.dataset.id)); forgetUnsaved(); toast('Deleted.'); categories(el); }
       catch (err) { toast(err.message, 'error'); }
     });
   });

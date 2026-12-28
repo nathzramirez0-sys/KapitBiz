@@ -1,5 +1,5 @@
 // Add / edit a business: public fields, private owner fields, hours, photos.
-import { sb, must, manilaToday, addMonths, slugify, photoUrl, removePhotoFiles, listingState } from '../sb.js';
+import { sb, must, mustChange, manilaToday, addMonths, slugify, photoUrl, removePhotoFiles, listingState } from '../sb.js';
 import { html, mount, toast, confirmDialog, busy, errorBox, statePill, peso, fmtDate, pageHead, icon } from '../ui.js';
 import { placeSearch } from '../../components/place-search.js';
 import { preparePhoto, ACCEPTED } from '../image.js';
@@ -10,6 +10,7 @@ import { scopeProblem, packageGap } from '../featured.js';
 import { findMistakes, mistakeMarks, PREVIEW_NEEDS } from '../mistakes.js';
 import { watchForm, hasUnsaved, forgetUnsaved } from '../unsaved.js';
 import { previewData, PREVIEW_KEY } from '../preview-data.js';
+import { makeSortable, moved } from '../sortable.js';
 
 const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const opt = (v, label, sel) => html`<option value="${v}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${label}</option>`;
@@ -88,6 +89,12 @@ function openPart(el, id, { scroll = true } = {}) {
   return box;
 }
 
+// What "Copy this listing" takes along, for a second branch or a similar business. Not: the town, address and
+// map location (another branch is somewhere else), photos, dates, Featured, notes and the owner's consent.
+const COPIED = ['category_id', 'short_description', 'description', 'tags', 'phone', 'messenger', 'whatsapp', 'email',
+  'facebook_url', 'website_url', 'hours', 'package_id'];
+const COPIED_OWNER = ['owner_name', 'owner_phone', 'owner_messenger', 'owner_email'];
+
 export default async function edit(el, { params, query, open }) {
   const id = params.id;
   // Which parts are open: the first one, or the same ones as before a save
@@ -104,13 +111,21 @@ export default async function edit(el, { params, query, open }) {
     if (!b) { mount(el, html`${pageHead('Listing not found')}<div class="sheet"><p class="notice">It may have been deleted. <a href="#/listings">Back to listings</a></p></div>`); return; }
     priv = await must(sb.from('business_private').select('*').eq('business_id', id).maybeSingle());
   }
+  // "Copy this listing": a new one, filled in from another. Nothing is saved until "Create listing".
+  const from = id ? null : query?.get('from');
+  let copy = null; let copyOwner = null;
+  if (from) {
+    [copy, copyOwner] = await Promise.all([
+      must(sb.from('businesses').select(['name', ...COPIED].join(',')).eq('id', from).maybeSingle()),
+      must(sb.from('business_private').select(COPIED_OWNER.join(',')).eq('business_id', from).maybeSingle())]);
+  }
   const today = manilaToday();
-  const defPkg = pkgs.find((p) => p.name.toLowerCase() === 'basic') || pkgs[0];
+  const defPkg = pkgs.find((k) => k.id === copy?.package_id) || pkgs.find((p) => p.name.toLowerCase() === 'basic') || pkgs[0];
   const v = b || {
-    status: 'draft', package_id: defPkg?.id, starts_at: today,
-    expires_at: addMonths(today, defPkg?.duration_months || 12), tags: [], is_featured: false,
+    ...copy, status: 'draft', package_id: defPkg?.id, starts_at: today,
+    expires_at: addMonths(today, defPkg?.duration_months || 12), tags: copy?.tags || [], is_featured: false,
   };
-  const p = priv || { consent_to_publish: false };
+  const p = priv || { ...copyOwner, consent_to_publish: false };
   let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug, area_slug: b.location.area_slug, hasProvince: !!b.location.province } : null;
   let slugTouched = !!b;
 
@@ -125,6 +140,9 @@ export default async function edit(el, { params, query, open }) {
   })}
     <div class="sheet"><div class="form-page">
     ${b?.is_sample ? html`<p class="notice">This is SAMPLE data.</p>` : ''}
+    ${copy ? html`<p class="notice" id="copied"><strong>Copied from ${copy.name}.</strong> Still to do: change the name if needed, choose the town, and fill in the address.
+      Photos and the owner's consent are not copied. Nothing is saved until you press "Create listing".</p>`
+      : from ? html`<p class="notice">The listing you wanted to copy was not found, so this form is empty.</p>` : ''}
     <form id="biz" class="admin-form" novalidate>
       ${part('details', html`<p class="part__who">Everyone can see this.</p>
         <div class="form-grid">
@@ -217,7 +235,8 @@ export default async function edit(el, { params, query, open }) {
         </div>`, { open: isOpen('owner'), next: !!b })}
     </form>
     ${b ? part('photos', html`<div id="photos"></div>`, { open: isOpen('photos'), next: false }) : html`<p class="muted form-after">You can add photos after creating the listing.</p>`}
-    ${b ? html`<p class="form-after"><button class="btn btn-danger" type="button" id="delete">Delete this listing…</button></p>` : ''}
+    ${b ? html`<div class="form-after form-after--row"><a class="btn" href="#/listings/new?from=${b.id}" id="copy">${icon('copy')}Copy this listing</a>
+      <button class="btn btn-danger" type="button" id="delete">Delete this listing…</button></div>` : ''}
     <div class="form-actions sticky-actions">
       <button class="btn btn-primary" type="submit" form="biz" id="save">${b ? 'Save changes' : 'Create listing'}</button>
       <a class="btn" href="/admin/preview" target="_blank" rel="noopener" id="preview">${icon('eye')}Preview<span class="sr-only"> (opens in a new tab)</span></a>
@@ -456,7 +475,7 @@ export default async function edit(el, { params, query, open }) {
     });
     try {
       if (choice === 'extra') {
-        await must(sb.from('businesses').update({ status: 'hidden' }).eq('id', b.id));
+        await mustChange(sb.from('businesses').update({ status: 'hidden' }).eq('id', b.id));
         forgetUnsaved();
         window.dispatchEvent(new Event('kb:changed'));
         toast('Listing hidden.');
@@ -464,7 +483,7 @@ export default async function edit(el, { params, query, open }) {
       } else if (choice === 'confirm') {
         const photos = await must(sb.from('business_photos').select('storage_path,thumb_path').eq('business_id', b.id));
         await removePhotoFiles(photos.flatMap((ph) => [ph.storage_path, ph.thumb_path]));
-        await must(sb.from('businesses').delete().eq('id', b.id));
+        await mustChange(sb.from('businesses').delete().eq('id', b.id));
         forgetUnsaved();
         toast('Listing deleted.');
         location.hash = '#/listings';
@@ -482,7 +501,7 @@ export default async function edit(el, { params, query, open }) {
 async function saveAlt(input) {
   const before = input.defaultValue;
   input.defaultValue = input.value;   // on its way: no longer unsaved typing
-  try { await must(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); }
+  try { await mustChange(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); }
   catch (err) { input.defaultValue = before; throw err; }
 }
 
@@ -511,16 +530,21 @@ async function photosManager(box, b, pkgs, onCount) {
   const typing = [...box.querySelectorAll('[data-alt]')].filter((i) => i.value !== i.defaultValue);   // while photos were uploading
 
   mount(box, html`
-    <p class="part__who">${photos.length} of ${limit} allowed by the ${pkg?.name || 'current'} package. The first photo is the cover. Big photos are made smaller for you.</p>
+    <p class="part__who">${photos.length} of ${limit} allowed by the ${pkg?.name || 'current'} package. The first photo is the cover.${photos.length > 1 ? ' Drag the dots to change the order.' : ''} Big photos are made smaller for you.</p>
     ${photos.length ? html`<ul class="photo-list">${photos.map((ph, i) => html`<li class="photo-item">
-      <img src="${photoUrl(ph.thumb_path || ph.storage_path)}" alt="" width="160" height="107" loading="lazy">
+      <div class="photo-side">
+        <img src="${photoUrl(ph.thumb_path || ph.storage_path)}" alt="" width="160" height="107" loading="lazy" draggable="false">
+        ${i === 0 ? html`<span class="tag photo-cover">Cover</span>` : ''}
+        ${photos.length > 1 ? html`<span class="photo-grip" data-grip aria-hidden="true" title="Drag to change the order">${icon('grip')}</span>` : ''}
+      </div>
       <div class="photo-meta">
         <label class="field-label small" for="alt-${ph.id}">Description (for blind users and Google)</label>
         <input class="input" id="alt-${ph.id}" data-alt="${ph.id}" maxlength="200" value="${ph.alt_text || ''}" placeholder="e.g. Front of the store">
         <div class="photo-buttons">
           <button type="button" class="btn btn-ghost btn-small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} up">↑</button>
           <button type="button" class="btn btn-ghost btn-small" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} down">↓</button>
-          <button type="button" class="btn btn-danger btn-small" data-del="${ph.id}">Delete</button>
+          ${i > 0 ? html`<button type="button" class="btn btn-soft btn-small" data-cover="${i}">Make cover<span class="sr-only">: photo ${i + 1}</span></button>` : ''}
+          <button type="button" class="btn btn-danger btn-small" data-del="${ph.id}">Delete<span class="sr-only"> photo ${i + 1}</span></button>
         </div>
       </div></li>`)}</ul>` : html`<p class="muted">No photos yet.</p>`}
     ${left > 0 ? html`<div class="field">
@@ -534,28 +558,44 @@ async function photosManager(box, b, pkgs, onCount) {
     if (input) input.value = old.value;
   }
   onCount(`${photos.length} of ${limit}`, photos);
-  const reload = () => { if (shown.id === b.id) shown.load(); };
+  const reload = () => (shown.id === b.id ? shown.load() : null);
 
   box.querySelectorAll('[data-alt]').forEach((input) => input.addEventListener('change', async () => {
     try { await saveAlt(input); toast('Photo description saved.'); } catch (err) { toast(err.message, 'error'); }
   }));
 
-  box.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', async () => {
-    const i = Number(btn.dataset.move); const j = i + Number(btn.dataset.dir);
-    const order = photos.map((ph) => ph.id);
-    [order[i], order[j]] = [order[j], order[i]];
+  /** Puts the photo at place i at place j and saves the new order. focus: what to select in the new list. */
+  const list = box.querySelector('.photo-list');
+  const reorder = async (i, j, focus) => {
+    list.inert = true;   // one change at a time
     try {
-      await Promise.all(order.map((pid, idx) => must(sb.from('business_photos').update({ sort_order: idx }).eq('id', pid))));
-      reload();
+      const order = moved(photos, i, j);
+      // Wait for all of them, also when one fails: the list is read again right after
+      const saves = await Promise.allSettled(order.map((ph, place) => (ph.sort_order === place ? null
+        : mustChange(sb.from('business_photos').update({ sort_order: place }).eq('id', ph.id)))));
+      const failed = saves.find((s) => s.status === 'rejected');
+      if (failed) throw failed.reason;
+      toast(j === 0 ? 'Saved. This photo is the cover now.' : i === 0 ? 'Saved. The next photo is the cover now.' : 'New photo order saved.');
     } catch (err) { toast(err.message, 'error'); }
+    await reload();   // also after an error: show what is really saved
+    // Not when you are already typing somewhere else
+    if (focus && document.activeElement === document.body) box.querySelector(focus)?.focus({ preventScroll: true });
+  };
+  box.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', () => {
+    const i = Number(btn.dataset.move); const j = i + Number(btn.dataset.dir);
+    // The same arrow of the same photo; at the end of the list that one is off, so the other arrow
+    const dir = j === 0 ? 1 : j === photos.length - 1 ? -1 : btn.dataset.dir;
+    reorder(i, j, `[data-move="${j}"][data-dir="${dir}"]`);
   }));
+  box.querySelectorAll('[data-cover]').forEach((btn) => btn.addEventListener('click', () => reorder(Number(btn.dataset.cover), 0, '[data-move="0"][data-dir="1"]')));
+  if (list && photos.length > 1) makeSortable(list, reorder);
 
   box.querySelectorAll('[data-del]').forEach((btn) => btn.addEventListener('click', async () => {
     const ph = photos.find((x) => x.id === btn.dataset.del);
     if (await confirmDialog({ title: 'Delete this photo?', body: 'It will be removed from the listing and from storage.', confirmLabel: 'Delete', danger: true }) !== 'confirm') return;
     try {
       await removePhotoFiles([ph.storage_path, ph.thumb_path]);
-      await must(sb.from('business_photos').delete().eq('id', ph.id));
+      await mustChange(sb.from('business_photos').delete().eq('id', ph.id));
       toast('Photo deleted.');
       reload();
     } catch (err) { toast(err.message, 'error'); }

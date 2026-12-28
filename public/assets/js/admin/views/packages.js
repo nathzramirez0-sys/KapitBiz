@@ -1,5 +1,5 @@
 // Edit packages: name, price, photo limit, features. Prices show on the public Packages page.
-import { sb, must } from '../sb.js';
+import { sb, must, mustChange } from '../sb.js';
 import { html, mount, toast, confirmDialog, peso, pageHead, editRow, wireAdd, icon } from '../ui.js';
 import { watchForm, forgetUnsaved, okToRedraw } from '../unsaved.js';
 
@@ -57,7 +57,7 @@ export default async function packages(el) {
         is_highlighted: f.elements.is_highlighted.checked, is_active: f.elements.is_active.checked,
       };
       try {
-        if (f.dataset.id) await must(sb.from('packages').update(record).eq('id', f.dataset.id));
+        if (f.dataset.id) await mustChange(sb.from('packages').update(record).eq('id', f.dataset.id));
         else await must(sb.from('packages').insert(record));
         sessionStorage.removeItem('kb:packages');
         forgetUnsaved();
@@ -68,7 +68,7 @@ export default async function packages(el) {
     f.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (await confirmDialog({ title: 'Delete this package?', body: 'Only possible if no listing uses it. Untick "Shown on the site" to retire it instead.', confirmLabel: 'Delete', danger: true }) !== 'confirm') return;
       if (!(await okToRedraw(f))) return;
-      try { await must(sb.from('packages').delete().eq('id', f.dataset.id)); forgetUnsaved(); toast('Deleted.'); packages(el); }
+      try { await mustChange(sb.from('packages').delete().eq('id', f.dataset.id)); forgetUnsaved(); toast('Deleted.'); packages(el); }
       catch (err) { toast(err.message, 'error'); }
     });
   });

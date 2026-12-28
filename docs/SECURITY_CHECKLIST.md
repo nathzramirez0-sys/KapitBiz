@@ -12,6 +12,7 @@ Assume the GitHub repository is **public**: anyone can read the code, including 
 | Payments are never public | Table `payments`: admins only |
 | Only admins can change anything | Every table: "admins manage …" policy using `is_admin()`, which checks `public.admins` |
 | A logged-in user can't make themselves an admin | Insert/update/delete on `admins` revoked from all API users |
+| With two-step login on, a stolen password alone opens nothing | `is_admin()` also wants the 6-digit code (`aal2`) once the account has a confirmed authenticator app, so the website can't be skipped |
 | Nobody can sign up | Supabase setting (README Step 3), checked by `npm run test:live` |
 | Photos: public read, admin-only upload/delete, 2 MB, images only | Storage bucket `business-photos` + storage policies |
 | No `<script>` injection through listing text | Everything is escaped in `public/assets/js/lib/html.js`; links allow only `http(s)` |
@@ -58,6 +59,7 @@ It doesn't create any users or data.
 - [ ] Set a test listing's expiry to yesterday → it disappears from search, from its town's page and from `sitemap.xml`, and its link shows "Business not found".
 - [ ] Set a listing to Hidden → same.
 - [ ] Search the repository on GitHub for `service_role`, `secret` and `sb_secret_`. Only comments/docs should match. If a real secret was ever pushed, **rotate it** in Supabase → Project Settings → API Keys; deleting the file is not enough.
+- [ ] Turn on **two-step login** for the admin: Admin → Settings. Then sign out and in once, to see that it asks for the code.
 - [ ] Turn on **two-factor authentication** for Supabase, GitHub, Cloudflare and your domain registrar.
 
 ## If something leaks

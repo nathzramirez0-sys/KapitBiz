@@ -1,7 +1,8 @@
-// Settings: delete sample data, change password.
+// Settings: delete sample data, change password, two-step login.
 import { sb, must, removePhotoFiles } from '../sb.js';
 import { html, mount, toast, confirmDialog, pageHead } from '../ui.js';
 import { config } from '../../config.js';
+import { twoStepPanel } from '../twostep.js';
 
 export default async function settings(el, { user }) {
   const { count: samples } = await sb.from('businesses').select('id', { count: 'exact', head: true }).eq('is_sample', true);
@@ -22,12 +23,15 @@ export default async function settings(el, { user }) {
         <button class="btn btn-primary" type="submit">Change password</button>
       </form>
     </section>
+    <section class="panel" id="two-step"><h2>Two-step login</h2><p class="muted">Loading…</p></section>
     <section class="panel">
       <h2>Site settings</h2>
       <p>Brand name, contact details, colors and the Supabase address live in <code>public/assets/js/config.js</code>.
         Website text lives in <code>public/assets/js/i18n/en.js</code> (English) and <code>fil.js</code> (Filipino). Edit them in GitHub and the site updates after deploy.</p>
       <p class="muted small">Supabase project: ${config.supabase.url}</p>
     </section></div></div>`);
+
+  twoStepPanel(el.querySelector('#two-step'));
 
   el.querySelector('#del-samples').addEventListener('click', async () => {
     const ok = await confirmDialog({

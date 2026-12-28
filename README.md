@@ -58,6 +58,7 @@ KapitBiz/
 │   ├── migrations/001_schema.sql   ← ★ the database: tables, security rules, search
 │   ├── migrations/005_remove_free_package.sql ← update for databases set up before it (see Step 2)
 │   ├── migrations/006_open_now_filter.sql ← update for databases set up before it (see Step 2)
+│   ├── migrations/007_reminders_two_step.sql ← update for databases set up before it (see Step 2)
 │   ├── seed/002_locations.sql      ← all 1,642 cities/municipalities (PSGC)
 │   ├── seed/003_sample_data.sql    ← 20 SAMPLE businesses (delete before launch)
 │   ├── seed/delete_sample_data.sql
@@ -126,6 +127,8 @@ For each file:
 > **Set up your database before `005_remove_free_package.sql` existed?** Run it once the same way. It removes the Free package. New installs don't need it.
 >
 > **Set up your database before `006_open_now_filter.sql` existed?** Run it once the same way. It powers the **Open now** button in the Directory (and the "Open now" / "Closed now" labels on listing cards). New installs don't need it: file 1 already includes it.
+>
+> **Set up your database before `007_reminders_two_step.sql` existed?** Run it once the same way, before the website version that needs it goes live. It adds the "Reminded on" note for expiring listings, and makes the database ask for the code of two-step login. New installs don't need it.
 
 > If file 2 is too big to paste, skip it for now. After Step 5, import `data/psgc/locations.csv` in **Admin → Locations → Re-import from CSV**, then run file 3.
 
@@ -244,15 +247,7 @@ From now on, **every `git push` to `main` updates the live site automatically.**
 
 ## Step 9: Connect your own domain
 
-1. Buy a domain: a `.ph` / `.com.ph` from a dotPH registrar, or `.com` from Cloudflare Registrar or another registrar.
-2. Cloudflare → your Pages project → **Custom domains** → **Set up a custom domain** → type it → follow the DNS steps. If the domain is on Cloudflare, it's one click. Otherwise, add the CNAME record it shows at your registrar.
-3. Wait for the SSL certificate. It shows **Active** after minutes, up to a day.
-4. Update your address in these places:
-   - `public/assets/js/config.js` → `site.url`
-   - `public/index.html` → the `og:image` address (the share picture for link previews)
-   - Supabase → Authentication → URL Configuration → Site URL and Redirect URLs
-5. Commit and push.
-6. Optional: add the site to **Google Search Console** and submit `https://your-domain/sitemap.xml`.
+Follow [docs/WEB_ADDRESS.md](docs/WEB_ADDRESS.md): buying it, connecting it in Cloudflare, the places where the address is written, and sending the old address to the new one.
 
 ## Step 10 (optional): Stop the free database from pausing
 

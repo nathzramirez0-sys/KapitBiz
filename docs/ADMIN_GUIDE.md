@@ -52,9 +52,17 @@ You can't set a listing Active until the consent box is ticked.
 On a saved listing, scroll to **Photos** → **Add photos**.
 - Pick JPG, PNG or WebP. Phone photos are fine: they're shrunk in your browser to about 1200 px and saved as WebP before upload.
 - The number allowed depends on the package (no package 1, Basic 6, Featured 12; you can change these in **Packages**).
-- The **first photo is the cover**. Use ↑ / ↓ to reorder.
+- The **first photo is the cover**. Press **Make cover** on another photo to put it first.
+- **Change the order:** drag a photo by the dots under it (with the mouse or your finger), or use ↑ / ↓. It saves by itself.
 - Fill in the photo description ("Front of the store", "Bestseller: bulalo"). It helps blind visitors and Google.
 - Only upload photos the owner sent you or allowed you to use.
+
+## Copy a listing (a second branch, or a similar business)
+
+Open the listing → at the bottom, **Copy this listing**. You get a new form, already filled in.
+- **Copied:** name, category, descriptions, tags, contact buttons, opening hours, package and the owner's contact details.
+- **Not copied:** the town, address and map location, photos, dates, Featured, your notes, payments and the **owner's consent**. Ask for consent again: the owner agreed to publish the first page, not this one.
+- Nothing is saved until you press **Create listing**. The new one is a Draft, and the original does not change.
 
 ## Featured listings
 
@@ -86,7 +94,9 @@ Only packages with **Allows featured** can be featured. You can charge more for 
 ## Every week: check Expiring
 
 **Expiring** lists listings that expire within 30 days, and those that expired in the last 60 days, with the owner's contact details.
-- **Copy reminder** copies a ready message you can paste into Messenger.
+- **Copy reminder** copies a ready message you can paste into Messenger, and notes **Reminded today** on the listing. **Email** does the same.
+- Called or texted them instead? Press **Mark as reminded**. Pressed it by mistake? **Remove note**.
+- Later it says how long ago that was, also on the Dashboard. After a renewal the note disappears by itself. Visitors never see it.
 - Sort the **Listings** page by expiry for the full picture.
 
 ## Hide vs delete
@@ -96,7 +106,7 @@ Only packages with **Allows featured** can be featured. You can charge more for 
 
 ## Payments
 
-**Payments** shows payments by month with a total. **Download CSV** opens in Excel or Google Sheets for your records and taxes. The Dashboard shows this month's income.
+**Payments** shows the whole year as a chart, with the total of the year and of one month. Press a bar to see the payments of that month; the arrows go to another year. Payments of sample listings count too, until you delete the sample data. **Download CSV** opens in Excel or Google Sheets for your records and taxes. The Dashboard shows this month's income.
 
 ## Categories and packages
 
@@ -115,14 +125,37 @@ The public "Browse" menus only show places that have at least one live listing, 
 ## Settings
 
 - **Change password.**
+- **Two-step login.** A second lock: after your password you also type a 6-digit code from an app on your phone. See below.
 - **Delete sample data.** Removes the 20 "(Sample)" businesses, their photos and sample payments. Do this before launch. Your real listings are not touched.
+
+## Two-step login
+
+Someone who finds out your password still can't get in, and can't reach the database around the website either.
+
+**Turn it on:** Settings → **Turn on two-step login** → scan the picture with an authenticator app (Google Authenticator or Microsoft Authenticator, both free) → type the code it shows. Then reload the admin on every other device where it is open: it asks for the code there too.
+
+**Signing in:** email and password, then the code. It changes every 30 seconds. You stay signed in on that device, as before.
+
+**Lost your phone, or got a new one?** You can't lock yourself out for good, because you own the Supabase project:
+1. Sign in at supabase.com and open the project.
+2. **Authentication → Users** → click your email → **Remove MFA factors**.
+3. Go back to the admin, sign in with only your password, and turn two-step login on again with the new phone.
+
+That makes your **Supabase account** the spare key, so make sure you can open it without your phone. Do this *before* you turn on two-step login here:
+- **You sign in to Supabase with GitHub:** GitHub → Settings → **Password and authentication** → turn on two-factor authentication, and write down the **recovery codes** it gives you.
+- **You sign in to Supabase with an email and password:** supabase.com → your account → **Security** → turn on multi-factor authentication, and write down the 10 **recovery codes**. It shows them only once.
+
+Keep those codes on paper, not only on your phone.
+
+Never share the picture, the key under it, or a code. KapitBiz, Supabase and Claude never need them.
 
 ## If something goes wrong
 
 | Problem | Try |
 |---|---|
 | "You're signed in but not an admin" | Your user isn't in `public.admins`. Re-run the insert in README Step 4. |
-| Forgot password | "Forgot password?" on the login page. The email link only works if your site address is in Supabase → Authentication → URL Configuration. |
+| "That code is not right" | Type the newest code. If it keeps happening, set the clock of your phone to automatic: the codes depend on the time. |
+| Forgot password | "Forgot password?" on the login page. With two-step login on, it asks for the code first. The email link only works if your site address is in Supabase → Authentication → URL Configuration. |
 | Site shows "Couldn't load" | Free Supabase projects pause when unused. Supabase dashboard → your project → **Restore**. See [SUPABASE_FREE_PLAN.md](SUPABASE_FREE_PLAN.md). |
 | A listing doesn't appear | Check Status = Active, start date ≤ today, expiry ≥ today. |
 | Photo upload fails | Check the package's photo limit; the file must be an image; try a smaller photo. |

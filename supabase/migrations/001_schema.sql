@@ -54,10 +54,14 @@ create table if not exists public.admins (
   updated_at timestamptz not null default now()
 );
 
--- SECURITY DEFINER so it can read the admins table regardless of RLS.
+-- SECURITY DEFINER so it can read the admins table (and auth.mfa_factors) regardless of RLS.
+-- Two-step login: once an account has it turned on (Admin > Settings), a session that has only given
+-- the password ("aal1") is refused everywhere, also when someone skips the website and calls the API.
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.admins a where a.user_id = auth.uid())
+     and (coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+          or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified'))
 $$;
 
 -- -----------------------------------------------------------------------------
@@ -235,6 +239,8 @@ create table if not exists public.business_private (
   notes              text check (char_length(notes) <= 5000),
   consent_to_publish boolean not null default false,  -- Data Privacy Act: owner agreed to publication
   consent_date       date,
+  reminded_on        date,   -- the last renewal reminder to the owner...
+  reminded_for       date,   -- ...and the expiry date it was about: after a renewal it no longer counts
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
 );

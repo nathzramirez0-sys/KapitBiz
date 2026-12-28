@@ -208,6 +208,58 @@ test('renewing a listing extends expiry and logs the payment (admin only)', asyn
   assert.ok(Number(out.stats.income_month) >= 499);
 });
 
+test('update 007: repeatable, same result as 001, and it works on a database from before it', async () => {
+  const state = async (d) => ({
+    fn: (await d.query(`select pg_get_functiondef(oid) def, proacl::text acl from pg_proc where oid = 'public.is_admin()'::regprocedure`)).rows,
+    cols: (await d.query(`select column_name, data_type, is_nullable from information_schema.columns
+                           where table_schema = 'public' and table_name = 'business_private' order by 1`)).rows,
+    grants: (await d.query(`select grantee, privilege_type from information_schema.table_privileges
+                             where table_schema = 'public' and table_name = 'business_private' order by 1, 2`)).rows,
+  });
+  const before = await state(db);
+  const old = await createLocalDb({ withSamples: false });
+  await old.exec(`alter table public.business_private drop column reminded_on, drop column reminded_for;
+    create or replace function public.is_admin() returns boolean language sql stable security definer set search_path = '' as
+      'select exists (select 1 from public.admins a where a.user_id = auth.uid())'`);
+  for (const d of [db, db, old]) {
+    const res = await d.exec(read('supabase/migrations/007_reminders_two_step.sql'));
+    assert.deepEqual(res.at(-1).rows, [{ reminders_can_be_saved: true, two_step_is_checked: true, check_can_see_two_step: true }]);
+    assert.deepEqual(await state(d), before);
+  }
+  await old.close();
+});
+
+test('two-step login: with it on, the password alone opens nothing', async () => {
+  const admin = (await db.query(`select user_id from public.admins limit 1`)).rows[0].user_id;
+  const as = (sub, aal, sql) => db.transaction(async (tx) => {
+    await tx.exec('set local role authenticated');
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ role: 'authenticated', sub, ...(aal && { aal }) })]);
+    const out = await tx.query(sql).then((r) => r.rows, (err) => err.code);
+    await tx.rollback();
+    return out;
+  });
+  const isAdmin = async (sub, aal) => (await as(sub, aal, 'select public.is_admin() ok'))[0].ok;
+  assert.equal(await isAdmin(admin, 'aal1'), true, 'off: the password is enough');
+
+  // An app that was started but never confirmed with a code must not lock anyone out
+  const factor = (await db.query(`insert into auth.mfa_factors (user_id) values ($1) returning id`, [admin])).rows[0].id;
+  assert.equal(await isAdmin(admin, 'aal1'), true, 'not confirmed yet: still off');
+
+  await db.query(`update auth.mfa_factors set status = 'verified' where id = $1`, [factor]);
+  try {
+    for (const aal of ['aal1', null, 'aal3']) assert.equal(await isAdmin(admin, aal), false, `on: ${aal} is refused`);
+    assert.equal(await isAdmin(admin, 'aal2'), true, 'on: password and code');
+    assert.equal(await isAdmin('11111111-1111-4111-8111-111111111111', 'aal2'), false, 'a code does not make anyone an admin');
+    for (const table of ['business_private', 'payments']) assert.deepEqual(await as(admin, 'aal1', `select * from public.${table}`), []);
+    assert.deepEqual(await as(admin, 'aal1', `update public.businesses set name = 'x' returning id`), []);
+    assert.equal(await as(admin, 'aal1', 'select public.admin_stats()'), '42501');
+    assert.equal(await as(admin, 'aal1', 'select * from auth.mfa_factors'), '42501', 'the list of apps itself stays closed');
+    const checks = (await db.exec(read('supabase/tests/rls_checks.sql'))).at(-1).rows;
+    assert.deepEqual(checks.filter((r) => r.passed !== true), []);
+    assert.ok(checks.some((r) => /two-step login is ON/.test(r.check_name)));
+  } finally { await db.query(`delete from auth.mfa_factors where id = $1`, [factor]); }
+});
+
 test('delete all sample data removes every sample business', async () => {
   const admin = (await db.query(`select user_id from public.admins limit 1`)).rows[0].user_id;
   const left = await asRole(db, 'authenticated', admin, async (tx) => {

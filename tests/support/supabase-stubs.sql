@@ -25,7 +25,18 @@ create function auth.role() returns text language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
                   (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'))
 $$;
-grant execute on function auth.uid(), auth.role() to anon, authenticated, service_role;
+create function auth.jwt() returns jsonb language sql stable as $$
+  select nullif(current_setting('request.jwt.claims', true), '')::jsonb
+$$;
+grant execute on function auth.uid(), auth.role(), auth.jwt() to anon, authenticated, service_role;
+
+-- Two-step login: the authenticator apps of an account. As on Supabase, API users can't read it.
+create table auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  friendly_name text, factor_type text not null default 'totp', status text not null default 'unverified',
+  created_at timestamptz not null default now()
+);
+alter table auth.mfa_factors enable row level security;
 
 create schema storage;
 grant usage on schema storage to anon, authenticated, service_role;

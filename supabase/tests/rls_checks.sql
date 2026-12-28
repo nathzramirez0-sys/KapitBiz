@@ -22,6 +22,7 @@ declare
   v_live uuid; v_expired uuid; v_hidden uuid; v_draft uuid; v_future uuid;
   v_admin uuid := (select user_id from public.admins limit 1);
   n integer;
+  v_factors integer;
   ok boolean;
   err text;
   results text[] := '{}';
@@ -155,7 +156,8 @@ begin
   -- =================== YOUR ADMIN ACCOUNT ===================
   if v_admin is not null then
     execute 'set local role authenticated';
-    perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', v_admin)::text, true);
+    -- aal2 = the password AND the 6-digit code of two-step login (also fine when that is turned off)
+    perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', v_admin, 'aal', 'aal2')::text, true);
 
     select count(*) into n from public.businesses where id in (v_live, v_expired, v_hidden, v_draft, v_future);
     results := results || format('%s|admin CAN see all listings, including hidden and expired|rows=%s', n = 5, n);
@@ -164,6 +166,18 @@ begin
     update public.businesses set short_description = 'edited by admin' where id = v_hidden;
     get diagnostics n = row_count;
     results := results || format('%s|admin CAN edit listings|rows changed=%s', n = 1, n);
+
+    -- The password alone (aal1): enough only while two-step login is off
+    execute 'reset role';
+    select count(*) into v_factors from auth.mfa_factors where user_id = v_admin and status = 'verified';
+    execute 'set local role authenticated';
+    perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', v_admin, 'aal', 'aal1')::text, true);
+    select count(*) into n from public.business_private;
+    if v_factors > 0 then
+      results := results || format('%s|two-step login is ON: a password alone can NOT read private details|rows=%s', n = 0, n);
+    else
+      results := results || format('%s|two-step login is off: the password is enough for the admin|rows=%s', n > 0, n);
+    end if;
     execute 'reset role';
   else
     results := results || 'true|admin checks skipped: add yourself to public.admins first, then run again|skipped';

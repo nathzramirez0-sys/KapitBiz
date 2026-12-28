@@ -1,5 +1,5 @@
 // Manage locations: search, activate/deactivate, re-import the PSGC CSV.
-import { sb, must, mustCount } from '../sb.js';
+import { sb, must, mustCount, mustChange } from '../sb.js';
 import { html, mount, toast, confirmDialog, errorBox, pageHead, emptyBox, icon } from '../ui.js';
 import { csvToObjects, LOCATION_COLUMNS } from '../csv.js';
 
@@ -63,7 +63,7 @@ export default async function locations(el) {
       $('#prev')?.addEventListener('click', () => { f.page -= 1; load(); });
       $('#next')?.addEventListener('click', () => { f.page += 1; load(); });
       $('#list').querySelectorAll('[data-id]').forEach((cb) => cb.addEventListener('change', async () => {
-        try { await must(sb.from('locations').update({ is_active: cb.checked }).eq('id', cb.dataset.id)); toast(cb.checked ? 'Activated.' : 'Deactivated.'); }
+        try { await mustChange(sb.from('locations').update({ is_active: cb.checked }).eq('id', cb.dataset.id)); toast(cb.checked ? 'Activated.' : 'Deactivated.'); }
         catch (err) { cb.checked = !cb.checked; toast(err.message, 'error'); }
       }));
     } catch (err) { mount($('#list'), errorBox(err)); }
