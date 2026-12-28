@@ -69,6 +69,22 @@ test('router: back and forward return to where each page was scrolled', async ()
   assert.equal(scrolled, 300);
 });
 
+test('router: closing something over the page (the photo viewer) with Back draws nothing again', async () => {
+  const pages = drawn.length;
+  scrolled = 150;
+  hist.pushState({ ...hist.state, viewer: true }, '', loc.href);   // what photo-viewer.js does
+  back();
+  await tick();
+  assert.equal(drawn.length, pages);
+  assert.equal(loc.pathname, '/b');
+  assert.equal(scrolled, 150);
+  back();
+  await tick();
+  assert.equal(drawn.at(-1), '/', 'the next Back leaves the page as usual');
+  forward();
+  await tick();
+});
+
 test('router: the position of the page being unloaded is kept for a reload', () => {
   scrolled = 640;
   on.pagehide.forEach((f) => f({}));

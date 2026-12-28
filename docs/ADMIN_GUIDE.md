@@ -33,6 +33,11 @@ The menu: **Dashboard · Listings · + Add · Expiring · Payments · Locations 
 
 Then click **Save**. You'll stay on the edit page so you can add photos.
 
+- **Something missing or wrong?** Nothing is saved, and each mistake is shown in red under its field. The red goes away as soon as you fix it.
+- **Leaving with unsaved typing?** The admin asks first. Choose **Keep editing** to go back to the form.
+
+**Preview** (next to Save) opens the page in a new tab, just as visitors would see it, including changes you haven't saved. It works for Drafts, so you can check a page before it goes live. Only your own browser can show it: to let the owner see it, show them your screen or send a screenshot. Don't send the link; it is empty on their phone.
+
 **What makes a listing visible on the site?** All three must be true:
 - Status is **Active**
 - Start date is today or earlier (or empty)
@@ -87,7 +92,7 @@ Only packages with **Allows featured** can be featured. You can charge more for 
 ## Hide vs delete
 
 - **Hide** (set Status to *Hidden*) removes it from the site but keeps everything. Use this for unpaid, paused or disputed listings. **Prefer this.**
-- **Delete** (edit page → Delete) asks you to type `DELETE` and removes the listing, its photos and private details forever. Payment records stay in the Payments log. Use it when an owner withdraws permission or asks for their data to be erased, and for any listing that expired more than 12 months ago (sort **Listings** by expiry to find them).
+- **Delete** (bottom of the edit page → **Delete this listing…**) asks you to type `DELETE` and removes the listing, its photos and private details forever. Payment records stay in the Payments log. Use it when an owner withdraws permission or asks for their data to be erased, and for any listing that expired more than 12 months ago (sort **Listings** by expiry to find them).
 
 ## Payments
 

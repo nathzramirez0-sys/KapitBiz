@@ -22,7 +22,7 @@ export default {
     mainNav: 'Main navigation',
     breadcrumb: 'Breadcrumb',
     loading: 'Loading…',
-    photoOf: 'Photo of {name}',
+    photosOf: 'Photos of {name}',
     photoNumber: 'Photo {n} of {total}',
     homeLink: '{brand} home',
     quickNav: 'Quick navigation',
@@ -222,11 +222,13 @@ export default {
     map: 'Map',
     share: 'Share',
     copied: 'Link copied',
+    previewShare: 'Preview only',
     aboutTitle: 'About',
     servicesTitle: 'Services and tags',
     addressTitle: 'Address',
     photosTitle: 'Photos',
-    swipeHint: '{count} photos · swipe to see more →',
+    swipeHint: '{count} photos · tap to enlarge, swipe for more',
+    enlarge: '(enlarge)',
     ownerNote: 'Is this your business? Contact {brand} to update this page.',
     notFoundTitle: 'Business not found',
     notFoundText: 'This listing may have ended or the link is wrong.',
@@ -249,6 +251,13 @@ export default {
     relatedEyebrow: 'Keep exploring',
     relatedTitle: 'More to explore',
     relatedLink: 'Browse the directory',
+  },
+
+  photos: {
+    count: '{n} of {total}',
+    close: 'Close',
+    previous: 'Previous photo',
+    next: 'Next photo',
   },
 
   packages: {

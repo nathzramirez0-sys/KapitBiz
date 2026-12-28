@@ -70,10 +70,10 @@ export function openDialog(content, { wide = false } = {}) {
 }
 
 /**
- * confirmDialog({ title, body, confirmLabel, danger, extraLabel, requireText })
+ * confirmDialog({ title, body, confirmLabel, cancelLabel, danger, extraLabel, requireText })
  * Resolves 'confirm', 'extra' or null.
  */
-export function confirmDialog({ title, body = '', confirmLabel = 'OK', danger = false, extraLabel = null, requireText = null }) {
+export function confirmDialog({ title, body = '', confirmLabel = 'OK', cancelLabel = 'Cancel', danger = false, extraLabel = null, requireText = null }) {
   const { dialog, close, done } = openDialog(html`
     <form method="dialog" class="dialog-body">
       <h2>${title}</h2>
@@ -81,7 +81,7 @@ export function confirmDialog({ title, body = '', confirmLabel = 'OK', danger = 
       ${requireText ? html`<div class="field"><label class="field-label" for="confirm-text">Type <strong>${requireText}</strong> to confirm</label>
         <input id="confirm-text" class="input" autocomplete="off"></div>` : ''}
       <div class="dialog-actions">
-        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="button" class="btn btn-ghost" data-close>${cancelLabel}</button>
         ${extraLabel ? html`<button type="button" class="btn" data-extra>${extraLabel}</button>` : ''}
         <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-confirm ${requireText ? 'disabled' : ''}>${confirmLabel}</button>
       </div>

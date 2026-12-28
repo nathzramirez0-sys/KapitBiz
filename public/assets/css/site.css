@@ -47,9 +47,12 @@
     MOTION AND LOADING
     36. Motion: page transitions, touch press, reveal on scroll
     37. Skeletons
+    PHOTOS AND PREVIEW
+    38. Photo viewer
+    39. Preview bar (the admin's Preview tab)
    Sections 1-25 are the approved design, including the pieces real data needs (photos,
    badges, the loading shell); 26-35 are what the single-page app adds on top; 36-37 are the
-   motion layer (lib/motion.js) and the loading skeletons.
+   motion layer (lib/motion.js) and the loading skeletons; 38-39 came after the launch design.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -357,7 +360,7 @@ table { border-collapse: separate; border-spacing: 0; }
 .skip-link {
   position: absolute;
   left: 12px;
-  top: -60px;
+  top: -110px;   /* far enough that its shadow stays out of sight too */
   z-index: 100;
   padding: 12px 16px;
   border-radius: var(--r-md);
@@ -4103,3 +4106,89 @@ main:has(.place-hero) { min-height: calc(100vh - var(--header-h)); min-height: c
 @media (max-width: 767px) {
   .skeleton .sk-wide { display: none; }
 }
+
+/* --------------------------------------------------------------------------
+   38. Photo viewer (components/photo-viewer.js): a photo over the whole screen.
+   Phones: the arrows are under the photo, near the thumb. Wider screens: beside it.
+   -------------------------------------------------------------------------- */
+html:has(> body > .viewer[open]) { overflow: hidden; }   /* the page behind stays put */
+.viewer {
+  --focus: var(--teal-300);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border: 0;
+  color: #fff;
+  background: rgba(5, 8, 15, .97);
+}
+.viewer::backdrop { background: rgba(5, 8, 15, .6); }
+.viewer[open] {
+  display: grid;
+  grid-template: "count count close" auto "track track track" minmax(0, 1fr) "prev caption next" minmax(68px, auto) / 68px minmax(0, 1fr) 68px;
+  animation: viewer-in .2s var(--ease);
+}
+@keyframes viewer-in { from { opacity: 0; } }
+.viewer__count { grid-area: count; align-self: center; margin: 0; padding-left: var(--s-5); font-size: var(--fs-15); font-weight: 600; font-variant-numeric: tabular-nums; }
+.viewer__caption { grid-area: caption; align-self: center; margin: 0; padding-block: var(--s-3); font-size: var(--fs-14); line-height: 1.4; text-align: center; overflow-wrap: anywhere; color: var(--on-dark-2); }
+.viewer__btn {
+  --icon: 22px;
+  display: grid;
+  place-items: center;
+  place-self: center;
+  width: 48px;
+  height: 48px;
+  margin: 10px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, .1);
+  cursor: pointer;
+  transition: background-color var(--dur), opacity var(--dur);
+}
+.viewer__btn:hover { background: rgba(255, 255, 255, .2); }
+.viewer__btn[aria-disabled="true"] { opacity: .35; cursor: default; }
+.viewer__close { grid-area: close; }
+.viewer__prev { grid-area: prev; }
+.viewer__next { grid-area: next; }
+.viewer__track {
+  grid-area: track;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.viewer__track::-webkit-scrollbar { display: none; }
+.viewer__slide {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.viewer__slide img { width: auto; height: auto; max-width: 100%; max-height: 100%; }
+@media (min-width: 768px) {
+  .viewer[open] { grid-template: "count count close" auto "prev track next" minmax(0, 1fr) ". caption ." minmax(56px, auto) / 88px minmax(0, 1fr) 88px; }
+  .viewer__slide img { border-radius: var(--r-md); }
+}
+/* A phone on its side: the photo gets the height, the caption goes */
+@media (max-height: 480px) and (orientation: landscape) {
+  .viewer[open] { grid-template: "count track close" auto "prev track next" minmax(0, 1fr) / 72px minmax(0, 1fr) 72px; }
+  .viewer__caption { display: none; }
+}
+
+/* --------------------------------------------------------------------------
+   39. Preview bar: the note above the page in the admin's Preview tab (admin/preview.js)
+   -------------------------------------------------------------------------- */
+.preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px var(--s-4); }
+.preview-bar p { margin: 0; }
+.preview-bar__close { min-height: 44px; padding: 0 var(--s-2); border: 0; color: inherit; background: none; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

@@ -1,6 +1,7 @@
 // Edit packages: name, price, photo limit, features. Prices show on the public Packages page.
 import { sb, must } from '../sb.js';
 import { html, mount, toast, confirmDialog, peso, pageHead, editRow, wireAdd, icon } from '../ui.js';
+import { watchForm, forgetUnsaved, okToRedraw } from '../unsaved.js';
 
 export default async function packages(el) {
   const rows = await must(sb.from('packages').select('*').order('sort_order'));
@@ -43,8 +44,10 @@ export default async function packages(el) {
   const again = async (id) => { await packages(el); el.querySelector(`#row-${id} summary`)?.focus(); };
 
   el.querySelectorAll('form.pkg-form').forEach((f) => {
+    watchForm(f);
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!(await okToRedraw(f))) return;
       const d = Object.fromEntries(new FormData(f));
       const record = {
         name: d.name.trim(), code: d.code.trim(), price_php: Number(d.price_php), period_label: d.period_label.trim() || 'per year',
@@ -57,13 +60,15 @@ export default async function packages(el) {
         if (f.dataset.id) await must(sb.from('packages').update(record).eq('id', f.dataset.id));
         else await must(sb.from('packages').insert(record));
         sessionStorage.removeItem('kb:packages');
+        forgetUnsaved();
         toast('Saved.');
         await again(f.dataset.id);
       } catch (err) { toast(err.message, 'error'); }
     });
     f.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (await confirmDialog({ title: 'Delete this package?', body: 'Only possible if no listing uses it. Untick "Shown on the site" to retire it instead.', confirmLabel: 'Delete', danger: true }) !== 'confirm') return;
-      try { await must(sb.from('packages').delete().eq('id', f.dataset.id)); toast('Deleted.'); packages(el); }
+      if (!(await okToRedraw(f))) return;
+      try { await must(sb.from('packages').delete().eq('id', f.dataset.id)); forgetUnsaved(); toast('Deleted.'); packages(el); }
       catch (err) { toast(err.message, 'error'); }
     });
   });

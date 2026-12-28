@@ -152,6 +152,7 @@ export function start(callback, { swap: swapHook } = {}) {
   // Back/forward: animated too, unless the browser already showed its own (swipe) animation.
   // An entry without a known position (e.g. a #fragment the browser just scrolled to) stays put.
   window.addEventListener('popstate', (e) => {
+    if (entryId && history.state?.id === entryId) return;   // same page: only something over it was closed (photo-viewer.js)
     keepScroll(false);   // the entry being left (its history.state can no longer be written)
     entryId = history.state?.id || newId();
     const restoreY = scrolls.get(entryId) ?? history.state?.y;

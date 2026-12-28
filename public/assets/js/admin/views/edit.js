@@ -7,6 +7,9 @@ import { DAYS } from '../../lib/hours.js';
 import { config } from '../../config.js';
 import { openRenew } from './renew.js';
 import { scopeProblem, packageGap } from '../featured.js';
+import { findMistakes, mistakeMarks, PREVIEW_NEEDS } from '../mistakes.js';
+import { watchForm, hasUnsaved, forgetUnsaved } from '../unsaved.js';
+import { previewData, PREVIEW_KEY } from '../preview-data.js';
 
 const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const opt = (v, label, sel) => html`<option value="${v}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${label}</option>`;
@@ -90,7 +93,7 @@ export default async function edit(el, { params, query, open }) {
   // Which parts are open: the first one, or the same ones as before a save
   const isOpen = (key) => (open ? open.includes(key) : key === 'details');
   const [cats, pkgs] = await Promise.all([
-    must(sb.from('categories').select('id,name,is_active').order('sort_order')),
+    must(sb.from('categories').select('id,name,slug,is_active').order('sort_order')),
     must(sb.from('packages').select('id,name,price_php,duration_months,photo_limit,allows_featured,is_active').order('sort_order')),
   ]);
   let b = null; let priv = null;
@@ -108,7 +111,7 @@ export default async function edit(el, { params, query, open }) {
     expires_at: addMonths(today, defPkg?.duration_months || 12), tags: [], is_featured: false,
   };
   const p = priv || { consent_to_publish: false };
-  let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug, hasProvince: !!b.location.province } : null;
+  let place = b?.location ? { id: b.location.id, name: b.location.name, slug: b.location.slug, area_slug: b.location.area_slug, hasProvince: !!b.location.province } : null;
   let slugTouched = !!b;
 
   if (el.isConnected) document.title = `${b ? `Edit: ${b.name}` : 'Add a business'} | KapitBiz Admin`;
@@ -214,20 +217,21 @@ export default async function edit(el, { params, query, open }) {
         </div>`, { open: isOpen('owner'), next: !!b })}
     </form>
     ${b ? part('photos', html`<div id="photos"></div>`, { open: isOpen('photos'), next: false }) : html`<p class="muted form-after">You can add photos after creating the listing.</p>`}
+    ${b ? html`<p class="form-after"><button class="btn btn-danger" type="button" id="delete">Delete this listing…</button></p>` : ''}
     <div class="form-actions sticky-actions">
       <button class="btn btn-primary" type="submit" form="biz" id="save">${b ? 'Save changes' : 'Create listing'}</button>
+      <a class="btn" href="/admin/preview" target="_blank" rel="noopener" id="preview">${icon('eye')}Preview<span class="sr-only"> (opens in a new tab)</span></a>
       <a class="btn btn-ghost" href="#/listings">Cancel</a>
-      ${b ? html`<button class="btn btn-danger" type="button" id="delete">Delete…</button>` : ''}
     </div></div></div>`);
 
   const form = el.querySelector('#biz');
   const $ = (s) => el.querySelector(s);
 
-  placeSearch($('#loc-field'), {
+  const town = placeSearch($('#loc-field'), {
     label: 'City / municipality *', placeholder: 'Type any town in the Philippines…', kinds: ['city'], required: true,
     initial: place, fetcher: (q) => must(sb.rpc('search_places', { p_q: q, p_limit: 25 })),
     onSelect: async (pl) => {
-      const picked = pl ? { id: pl.id, name: pl.name, slug: pl.slug, hasProvince: null } : null;
+      const picked = pl ? { id: pl.id, name: pl.name, slug: pl.slug, area_slug: pl.area_slug, hasProvince: null } : null;
       place = picked;
       autoSlug();
       featureHint();
@@ -244,6 +248,22 @@ export default async function edit(el, { params, query, open }) {
   $('#name').addEventListener('input', autoSlug);
   $('#slug').addEventListener('input', () => { slugTouched = true; });
 
+  // What is typed now, for the checks (mistakes.js)
+  const slugNow = () => slugify(val(form, 'slug') || [val(form, 'name'), place?.slug].filter(Boolean).join(' '));
+  let takenSlug = '';   // a web address the database refused, because another listing has it
+  const typed = () => ({
+    name: val(form, 'name'), category: val(form, 'category_id'), town: !!town.value, slug: slugNow(), takenSlug,
+    facebook: val(form, 'facebook_url'), website: val(form, 'website_url'), email: val(form, 'email'),
+    latitude: val(form, 'latitude'), longitude: val(form, 'longitude'),
+    hours: Object.fromEntries(DAYS.map((d) => [d, {
+      closed: form.elements[`closed_${d}`].checked,
+      ...Object.fromEntries(['o1', 'c1', 'o2', 'c2'].map((k) => [k, form.elements[`${k}_${d}`].value])),
+    }])),
+    starts: val(form, 'starts_at'), expires: val(form, 'expires_at'), scopeIssue: scopeIssue(),
+    status: val(form, 'status'), consent: $('#consent').checked,
+  });
+  const marks = mistakeMarks(form);
+
   const scopeIssue = () => scopeProblem({
     featured: $('#is_featured').checked, scope: $('#featured_scope').value, hasProvince: place?.hasProvince, city: place?.name,
   });
@@ -257,16 +277,18 @@ export default async function edit(el, { params, query, open }) {
       missing: `The ${pkg?.name} package includes a boost, but this box is not ticked, so the listing gets none. Tick it and choose where.`,
       extra: `The ${pkg?.name} package does not include a boost.`,
     }[packageGap({ pkg, featured: $('#is_featured').checked })] || '');
-    showNotes();
+    refresh();
   };
   // The short summary on each part, so a closed part still says what is in it (and warns)
   const showNotes = () => {
     const note = (key, text, tone = '') => {
       const n = el.querySelector(`[data-note="${key}"]`);
+      const wrong = el.querySelectorAll(`#part-${key} [aria-invalid="true"]`).length;
+      if (wrong) { text = `${wrong} to fix`; tone = 'expired'; }
       n.textContent = text;
       n.className = `part__note${tone ? ` pill pill-${tone}` : ''}`;
     };
-    note('details', place?.name || 'Town not chosen yet');
+    note('details', (town.value && place?.name) || 'Town not chosen yet');
     const filled = ['phone', 'messenger', 'whatsapp', 'email', 'facebook_url', 'website_url'].filter((k) => val(form, k)).length;
     note('contact', filled ? `${filled} of 6 filled in` : 'None yet');
     const days = DAYS.filter((d) => !form.elements[`closed_${d}`].checked && form.elements[`o1_${d}`].value && form.elements[`c1_${d}`].value).length;
@@ -277,8 +299,10 @@ export default async function edit(el, { params, query, open }) {
     else note('package', [pkg?.name || 'No package yet', val(form, 'expires_at') && `ends ${fmtDate(val(form, 'expires_at'))}`].filter(Boolean).join(', '));
     note('owner', $('#consent').checked ? 'Owner agreed' : 'No consent yet', $('#consent').checked ? 'live' : 'expiring');
   };
-  form.addEventListener('input', showNotes);
-  form.addEventListener('change', showNotes);
+  /** After every change: a mistake that is fixed loses its red message, and the summaries follow. */
+  const refresh = () => { marks.keep(findMistakes(typed())); showNotes(); };
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
   el.querySelectorAll('[data-next]').forEach((btn) => btn.addEventListener('click', () => {
     btn.closest('details').open = false;
     openPart(el, btn.dataset.next)?.querySelector('summary').focus({ preventScroll: true });
@@ -299,59 +323,48 @@ export default async function edit(el, { params, query, open }) {
       form.elements[`closed_${d}`].checked = form.elements.closed_mon.checked;
       for (const k of ['o1', 'c1', 'o2', 'c2']) form.elements[`${k}_${d}`].value = form.elements[`${k}_mon`].value;
     }
-    showNotes();
+    refresh();
     toast('Copied Monday to all days. Adjust Saturday/Sunday if needed.');
   });
   featureHint();
 
-  /** Opens the part a field is in and puts the cursor there. */
-  const goTo = (field) => {
-    const f = $(field);
-    f.closest('details.part').open = true;
-    f.scrollIntoView({ block: 'center' });
-    f.focus({ preventScroll: true });
+  /** Shows every mistake in red under its field, opens the parts they are in, and goes to the first one. */
+  const showMistakes = (list, lead) => {
+    marks.show(list);
+    showNotes();
+    for (const [field] of list) {
+      for (let d = $(field).closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    }
+    toast(list.length === 1 ? `${lead} ${list[0][1]}` : `${lead} Fix the ${list.length} things marked in red.`, 'error');
+    const first = $(list[0][0]);
+    first.scrollIntoView({ block: 'center' });
+    first.focus({ preventScroll: true });
   };
   const openParts = () => [...el.querySelectorAll('.part[open]')].map((d) => d.id.replace('part-', ''));
   const redraw = () => edit(el, { params, open: openParts() });
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const errors = [];
-    let firstBad = null;
-    const bad = (message, where) => { errors.push(message); firstBad ||= where; };   // where: the field to go to
-    const name = val(form, 'name');
-    if (name.length < 2) bad('Business name is required.', '#name');
-    if (!val(form, 'category_id')) bad('Choose a category.', '#category_id');
-    if (!place?.id) bad('Choose the city / municipality from the list.', '#loc-field input');
-    const slug = slugify(val(form, 'slug') || `${name} ${place?.slug || ''}`);
-    if (!slug) bad('Web address is required.', '#slug');
-    for (const f of ['facebook_url', 'website_url']) {
-      const u = val(form, f);
-      if (u && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(u)) bad(`${f === 'facebook_url' ? 'Facebook' : 'Website'} link must start with https://`, `#${f}`);
-    }
-    const email = val(form, 'email');
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) bad('Public email looks wrong.', '#email');
+  /** The public fields as they are in the form now. */
+  const readRecord = () => {
     const lat = val(form, 'latitude'); const lng = val(form, 'longitude');
-    if ((lat && (Number.isNaN(Number(lat)) || Math.abs(Number(lat)) > 90)) || (lng && (Number.isNaN(Number(lng)) || Math.abs(Number(lng)) > 180))) bad('Latitude/longitude must be numbers.', '#latitude');
-    const status = val(form, 'status');
-    if (status === 'active' && !$('#consent').checked) bad('Tick "The owner agreed…" before making the listing Active.', '#consent');
-    const starts = nul(val(form, 'starts_at')); const expires = nul(val(form, 'expires_at'));
-    if (starts && expires && expires < starts) bad('Expiry date must be after the start date.', '#expires_at');
-    if (scopeIssue()) bad(scopeIssue(), '#featured_scope');
-    if (errors.length) { toast(errors.join(' '), 'error'); goTo(firstBad); return; }
-
-    const tags = val(form, 'tags').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 25);
-    const record = {
-      name, slug, category_id: Number(val(form, 'category_id')), location_id: place.id,
+    return {
+      name: val(form, 'name'), slug: slugNow(), category_id: Number(val(form, 'category_id')), location_id: place?.id,
       address: nul(val(form, 'address')), short_description: nul(val(form, 'short_description')),
-      description: nul(val(form, 'description')), tags,
+      description: nul(val(form, 'description')),
+      tags: val(form, 'tags').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 25),
       phone: nul(val(form, 'phone')), messenger: nul(val(form, 'messenger')), whatsapp: nul(val(form, 'whatsapp')),
-      email: nul(email), facebook_url: nul(val(form, 'facebook_url')), website_url: nul(val(form, 'website_url')),
+      email: nul(val(form, 'email')), facebook_url: nul(val(form, 'facebook_url')), website_url: nul(val(form, 'website_url')),
       latitude: lat ? Number(lat) : null, longitude: lng ? Number(lng) : null,
       hours: readHours(form), package_id: Number(val(form, 'package_id')) || null,
       is_featured: $('#is_featured').checked, featured_scope: $('#is_featured').checked ? val(form, 'featured_scope') : null,
-      status, starts_at: starts, expires_at: expires,
+      status: val(form, 'status'), starts_at: nul(val(form, 'starts_at')), expires_at: nul(val(form, 'expires_at')),
     };
+  };
+
+  /** Saves the form. Resolves true when it is saved. */
+  async function save() {
+    const mistakes = findMistakes(typed());
+    if (mistakes.length) { showMistakes(mistakes, 'Not saved.'); return false; }
+    const record = readRecord();
     const privRecord = {
       owner_name: nul(val(form, 'owner_name')), owner_phone: nul(val(form, 'owner_phone')),
       owner_messenger: nul(val(form, 'owner_messenger')), owner_email: nul(val(form, 'owner_email')),
@@ -363,36 +376,64 @@ export default async function edit(el, { params, query, open }) {
       if (record.featured_scope === 'province' && place.hasProvince !== true) {
         place.hasProvince = await cityHasProvince(place.id);
         featureHint();
-        if (scopeIssue()) { goTo('#featured_scope'); throw new Error(scopeIssue()); }
+        if (scopeIssue()) { busy(btn, false); showMistakes(findMistakes(typed()), 'Not saved.'); return false; }
       }
       let saved;
       if (b) saved = await must(sb.from('businesses').update(record).eq('id', b.id).select('id').single());
       else saved = await must(sb.from('businesses').insert(record).select('id').single());
       await must(sb.from('business_private').upsert({ business_id: saved.id, ...privRecord }));
+      forgetUnsaved();
       window.dispatchEvent(new Event('kb:changed'));
       toast(b ? 'Saved.' : 'Listing created. Now add photos below.');
-      if (!b) { location.hash = `#/listings/${saved.id}?part=photos`; return; }
-      redraw();
+      if (b) await redraw(); else location.hash = `#/listings/${saved.id}?part=photos`;
+      return true;
     } catch (err) {
       busy(btn, false);
-      toast(err.message, 'error');
+      if (err.code === '23505') { takenSlug = record.slug; showMistakes(findMistakes(typed()), 'Not saved.'); }
+      else toast(err.message, 'error');
+      return false;
     }
+  }
+  form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
+
+  // Preview: the link opens a new tab, which draws the page from what is put in storage here
+  let photos = [];
+  $('#preview').addEventListener('click', (e) => {
+    const missing = findMistakes(typed()).filter(([field]) => PREVIEW_NEEDS.includes(field));
+    if (missing.length) { e.preventDefault(); showMistakes(missing, 'No preview yet.'); return; }
+    const record = readRecord();
+    const category = cats.find((c) => c.id === record.category_id);
+    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(previewData({ record, category, place, photos, sample: b?.is_sample }))); }
+    catch { e.preventDefault(); toast('Your browser blocked the preview. Allow this site to store data, then try again.', 'error'); }
   });
 
+  watchForm(form, () => `${place?.id ?? ''} ${town.input.value}`);
   if (!b) return;
 
-  $('#renew').addEventListener('click', async () => { if (await openRenew(b)) redraw(); });
+  $('#renew').addEventListener('click', async () => {
+    if (hasUnsaved()) {
+      const choice = await confirmDialog({
+        title: 'Save your changes first?', body: 'After renewing, this page loads again. What you typed since the last save would be lost.',
+        cancelLabel: 'Keep editing', extraLabel: 'Renew without saving', confirmLabel: 'Save, then renew',
+      });
+      if (!choice) return;
+      if (choice === 'confirm') { if (await save()) $('#renew')?.click(); return; }
+    }
+    if (await openRenew(b)) { forgetUnsaved(); redraw(); }
+  });
 
   $('#delete').addEventListener('click', async () => {
     const choice = await confirmDialog({
       title: `Delete "${b.name}"?`,
       body: html`<p>Hiding is usually better: the listing disappears from the site but you keep its details and payment history, and you can show it again later.</p>
-        <p>Deleting removes the listing, its photos and private details for good. Payments stay in the log.</p>`,
+        <p>Deleting removes the listing, its photos and private details for good. Payments stay in the log.</p>
+        ${hasUnsaved() ? html`<p class="notice">What you typed since the last save will be lost either way.</p>` : ''}`,
       extraLabel: 'Hide instead', confirmLabel: 'Delete permanently', danger: true, requireText: 'DELETE',
     });
     try {
       if (choice === 'extra') {
         await must(sb.from('businesses').update({ status: 'hidden' }).eq('id', b.id));
+        forgetUnsaved();
         window.dispatchEvent(new Event('kb:changed'));
         toast('Listing hidden.');
         redraw();
@@ -400,13 +441,14 @@ export default async function edit(el, { params, query, open }) {
         const photos = await must(sb.from('business_photos').select('storage_path,thumb_path').eq('business_id', b.id));
         await removePhotoFiles(photos.flatMap((ph) => [ph.storage_path, ph.thumb_path]));
         await must(sb.from('businesses').delete().eq('id', b.id));
+        forgetUnsaved();
         toast('Listing deleted.');
         location.hash = '#/listings';
       }
     } catch (err) { toast(err.message, 'error'); }
   });
 
-  await photosManager($('#photos'), b, pkgs, (text) => { el.querySelector('[data-note="photos"]').textContent = text; });
+  await photosManager($('#photos'), b, pkgs, (text, list) => { photos = list; el.querySelector('[data-note="photos"]').textContent = text; });
   if (!open && query?.get('part') === 'photos' && el.isConnected) {   // just created: photos are the next step
     $('#part-details').open = false;
     openPart(el, 'photos', { scroll: false });
@@ -439,11 +481,16 @@ async function photosManager(box, b, pkgs, onCount) {
         <div id="upload-status" class="small muted" aria-live="polite"></div>
       </div>` : html`<p class="notice">Photo limit reached. Delete a photo or change to a bigger package to add more.</p>`}`);
 
-  onCount(`${photos.length} of ${limit}`);
+  onCount(`${photos.length} of ${limit}`, photos);
   const reload = () => photosManager(box, b, pkgs, onCount);
 
   box.querySelectorAll('[data-alt]').forEach((input) => input.addEventListener('change', async () => {
-    try { await must(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); toast('Photo description saved.'); }
+    const text = input.value.trim() || null;
+    try {
+      await must(sb.from('business_photos').update({ alt_text: text }).eq('id', input.dataset.alt));
+      photos.find((ph) => ph.id === input.dataset.alt).alt_text = text;   // for the preview
+      toast('Photo description saved.');
+    }
     catch (err) { toast(err.message, 'error'); }
   }));
 

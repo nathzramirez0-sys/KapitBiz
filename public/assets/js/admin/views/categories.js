@@ -1,6 +1,7 @@
 // Edit categories: name, web address (slug), icon, order, active.
 import { sb, must, slugify } from '../sb.js';
 import { html, mount, toast, confirmDialog, pageHead, editRow, wireAdd, icon } from '../ui.js';
+import { watchForm, forgetUnsaved, okToRedraw } from '../unsaved.js';
 
 export default async function categories(el) {
   const rows = await must(sb.from('categories').select('*').order('sort_order').order('name'));
@@ -31,8 +32,10 @@ export default async function categories(el) {
   const again = async (id) => { await categories(el); el.querySelector(`#row-${id} summary`)?.focus(); };
 
   el.querySelectorAll('form.cat-row').forEach((form) => {
+    watchForm(form);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!(await okToRedraw(form))) return;
       const data = Object.fromEntries(new FormData(form));
       const record = { name: data.name.trim(), slug: slugify(data.slug || data.name), icon: data.icon.trim() || null,
         sort_order: Number(data.sort_order) || 0, is_active: form.elements.is_active.checked };
@@ -40,13 +43,15 @@ export default async function categories(el) {
         if (form.dataset.id) await must(sb.from('categories').update(record).eq('id', form.dataset.id));
         else await must(sb.from('categories').insert(record));
         sessionStorage.removeItem('kb:categories');
+        forgetUnsaved();
         toast('Saved.');
         await again(form.dataset.id);
       } catch (err) { toast(err.message, 'error'); }
     });
     form.querySelector('[data-del]')?.addEventListener('click', async () => {
       if (await confirmDialog({ title: 'Delete this category?', body: 'Only possible if no listing uses it.', confirmLabel: 'Delete', danger: true }) !== 'confirm') return;
-      try { await must(sb.from('categories').delete().eq('id', form.dataset.id)); toast('Deleted.'); categories(el); }
+      if (!(await okToRedraw(form))) return;
+      try { await must(sb.from('categories').delete().eq('id', form.dataset.id)); forgetUnsaved(); toast('Deleted.'); categories(el); }
       catch (err) { toast(err.message, 'error'); }
     });
   });

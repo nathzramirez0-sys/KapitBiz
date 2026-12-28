@@ -13,6 +13,7 @@ import { businessTitle, businessDescription, businessJsonLd, areaName } from '..
 import { breadcrumb, errorState, emptyState, setChrome, skeleton, skLine, skBox, times } from '../components/layout.js';
 import { statusPill, rowCard, directoryRowCard } from '../components/card.js';
 import { categoryLook } from '../components/categories.js';
+import { openPhotos } from '../components/photo-viewer.js';
 import { config } from '../config.js';
 import { icon } from '../components/icons.js';
 
@@ -49,7 +50,7 @@ function hoursPanel(hours) {
     </section>`;
 }
 
-/** Photos, swipeable at every width. Each opens the full-size image in a new tab. */
+/** Photos, swipeable at every width. A tap opens the photo viewer (see drawBusiness); the links still work on their own. */
 function gallery(photos) {
   return html`
     <div class="biz-gallery">
@@ -57,7 +58,7 @@ function gallery(photos) {
         ${photos.map((p, i) => html`<a class="gallery-item" href="${p.url}" target="_blank" rel="noopener">
           <img src="${p.url}" alt="${p.alt || t('a11y.photoNumber', { n: i + 1, total: photos.length })}"
             ${i === 0 ? html`fetchpriority="high"` : html`loading="lazy"`} decoding="async"
-            width="${p.width || 1200}" height="${p.height || 800}"><span class="sr-only"> ${t('business.newTab')}</span></a>`)}
+            width="${p.width || 1200}" height="${p.height || 800}"><span class="sr-only"> ${t('business.enlarge')}</span></a>`)}
       </div>
       ${photos.length > 1 ? html`<p class="gallery-hint">${icon('image')}${t('business.swipeHint', { count: photos.length })}</p>` : ''}
     </div>`;
@@ -163,6 +164,11 @@ export async function businessPage({ params, signal }) {
     return;
   }
 
+  drawBusiness(main, b, { signal });
+}
+
+/** Draws the page of b (the shape of get_business()). preview: for the admin's Preview tab (admin/preview.js). */
+export function drawBusiness(main, b, { signal, preview = false }) {
   const path = `/b/${b.slug}`;
   const area = areaName(b);
   const areaSlug = b.location.area_slug;
@@ -170,9 +176,9 @@ export async function businessPage({ params, signal }) {
   const look = categoryLook(b.category);
   const photos = (b.photos || []).map((p) => ({ ...p, url: photoUrl(p.path) })).filter((p) => p.url);
   setPage({
-    title: businessTitle(b), fullTitle: true, description: businessDescription(b), path,
+    title: `${preview ? 'Preview: ' : ''}${businessTitle(b)}`, fullTitle: true, description: businessDescription(b), path, noindex: preview,
     image: photos[0]?.url, type: 'business.business',
-    jsonLd: businessJsonLd(b, absoluteUrl(path), photos.map((p) => p.url)),
+    jsonLd: preview ? null : businessJsonLd(b, absoluteUrl(path), photos.map((p) => p.url)),
   });
 
   const website = safeUrl(b.website_url);
@@ -300,6 +306,7 @@ export async function businessPage({ params, signal }) {
 
   const shareBtn = main.querySelector('#share-btn');
   shareBtn.addEventListener('click', async () => {
+    if (preview) { shareBtn.querySelector('.act__label').textContent = t('business.previewShare'); return; }   // it may have no address yet
     const url = absoluteUrl(path);
     try {
       if (navigator.share) { await navigator.share({ title: b.name, text: businessDescription(b), url }); return; }
@@ -307,6 +314,16 @@ export async function businessPage({ params, signal }) {
       shareBtn.querySelector('.act__label').textContent = t('business.copied');
       main.querySelector('#share-status').textContent = t('business.copied');
     } catch { /* cancelled, or the browser blocked it */ }
+  });
+
+  // A tap on a photo enlarges it over the page. Ctrl/Shift/middle clicks still open it in a new tab.
+  main.querySelector('.gallery')?.addEventListener('click', (e) => {
+    const link = e.target.closest('.gallery-item');
+    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const links = [...main.querySelectorAll('.gallery-item')];
+    openPhotos(photos, { start: links.indexOf(link), label: t('a11y.photosOf', { name: b.name }), signal,
+      onClose: (i) => links[i].focus({ preventScroll: true }) });
   });
 
   // Keyboard users: a focused photo that is only peeking in scrolls fully into view

@@ -9,6 +9,7 @@ import { sb, must } from './sb.js';
 import { html, mount, toast, errorBox, pageHead, icon } from './ui.js';
 import { logoMark } from '../components/layout.js';
 import { countDue } from './due.js';
+import { hasUnsaved, okToLeave } from './unsaved.js';
 
 const views = {
   '': () => import('./views/dashboard.js'),
@@ -98,6 +99,7 @@ function shell() {
   more.addEventListener('click', (e) => { if (e.target === more || e.target.closest('a, button')) more.close(); });
   app.querySelector('#skip').addEventListener('click', () => document.getElementById('view').focus());
   app.querySelectorAll('[data-sign-out]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await okToLeave())) return;
     await sb.auth.signOut();
     location.hash = '#/';
   }));
@@ -252,6 +254,29 @@ if (sb) {
     if (event === 'SIGNED_OUT') { currentUser = null; sessionCheck = null; loginView(); }
   });
 }
-window.addEventListener('hashchange', () => { route(); if (currentUser) showDue(); });
+
+// Moving to another page. With unsaved typing on the screen, ask first (unsaved.js).
+let here = location.hash;   // the address of the page on the screen
+document.addEventListener('click', (e) => {
+  const to = e.target.closest?.('a[href^="#/"]')?.getAttribute('href');
+  if (!to || to === here || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !hasUnsaved()) return;
+  e.preventDefault();
+  // A moment later, so the phone's More menu has closed and the question is on top
+  setTimeout(async () => { if (await okToLeave()) location.hash = to; });
+}, true);
+window.addEventListener('hashchange', async () => {
+  if (currentUser && location.hash !== here && hasUnsaved()) {
+    // The browser's Back button has already changed the address: put it back while asking
+    history.pushState(null, '', here || '#/');
+    if (await okToLeave()) history.back();   // comes through here again, now with nothing to lose
+    return;
+  }
+  here = location.hash;
+  route();
+  if (currentUser) showDue();
+});
+window.addEventListener('beforeunload', (e) => {   // closing or reloading the tab: the browser asks in its own words
+  if (hasUnsaved()) { e.preventDefault(); e.returnValue = true; }
+});
 window.addEventListener('kb:changed', showDue);   // sent after a renewal, save, hide or sample delete
 start();
