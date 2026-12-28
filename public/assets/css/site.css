@@ -794,6 +794,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   border-radius: var(--r-md);
   font-size: var(--fs-15);
   font-weight: 500;
+  white-space: nowrap;
   color: var(--on-dark-2);
   transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
@@ -849,6 +850,12 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .header__cta { padding: 0 18px; font-size: var(--fs-15); }
   .header__cta .i { display: inline-block; }
   .header__lang { padding: 0 12px; }
+}
+/* Small laptops and tablets on their side: room for the longer Filipino menu words on one line */
+@media (min-width: 960px) and (max-width: 1099px) {
+  .nav { margin-left: 8px; }
+  .nav a { padding: 0 9px; }
+  .header__lang .i, .header__cta .i { display: none; }
 }
 
 /* Compact look once the page is scrolled (.is-compact, set by lib/motion.js from a top sentinel).
