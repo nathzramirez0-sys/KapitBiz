@@ -1,6 +1,6 @@
 // Add / edit a business: public fields, private owner fields, hours, photos.
 import { sb, must, manilaToday, addMonths, slugify, photoUrl, removePhotoFiles, listingState } from '../sb.js';
-import { html, mount, toast, confirmDialog, busy, statePill, peso, fmtDate, pageHead, icon } from '../ui.js';
+import { html, mount, toast, confirmDialog, busy, errorBox, statePill, peso, fmtDate, pageHead, icon } from '../ui.js';
 import { placeSearch } from '../../components/place-search.js';
 import { preparePhoto, ACCEPTED } from '../image.js';
 import { DAYS } from '../../lib/hours.js';
@@ -227,9 +227,15 @@ export default async function edit(el, { params, query, open }) {
   const form = el.querySelector('#biz');
   const $ = (s) => el.querySelector(s);
 
+  let found = [];   // the last search results for the town
+  const findTowns = async (q) => {
+    found = await must(sb.rpc('search_places', { p_q: q, p_limit: 25 }));
+    refresh();
+    return found;
+  };
   const town = placeSearch($('#loc-field'), {
     label: 'City / municipality *', placeholder: 'Type any town in the Philippines…', kinds: ['city'], required: true,
-    initial: place, fetcher: (q) => must(sb.rpc('search_places', { p_q: q, p_limit: 25 })),
+    initial: place, fetcher: findTowns,
     onSelect: async (pl) => {
       const picked = pl ? { id: pl.id, name: pl.name, slug: pl.slug, area_slug: pl.area_slug, hasProvince: null } : null;
       place = picked;
@@ -250,8 +256,10 @@ export default async function edit(el, { params, query, open }) {
 
   // What is typed now, for the checks (mistakes.js)
   const slugNow = () => slugify(val(form, 'slug') || [val(form, 'name'), place?.slug].filter(Boolean).join(' '));
-  // The town counts while the field shows it: changed and put back is fine, any other text is not a town yet
-  const townChosen = () => !!place && town.input.value.trim() === place.name;
+  // Chosen from the list, or its name changed and put back. Many towns share a name (San Fernando, San Jose...):
+  // there the name alone is not enough, it could mean the other one. 25 results: maybe not all of them.
+  const onlyOne = () => found.length < 25 && found.filter((f) => f.kind === 'city' && f.name === place.name).length === 1;
+  const townChosen = () => !!place && (!!town.value || (town.input.value.trim() === place.name && onlyOne()));
   let takenSlug = '';   // a web address the database refused, because another listing has it
   const typed = () => ({
     name: val(form, 'name'), category: val(form, 'category_id'), town: townChosen(), slug: slugNow(), takenSlug,
@@ -343,7 +351,12 @@ export default async function edit(el, { params, query, open }) {
     first.focus({ preventScroll: true });
   };
   const openParts = () => [...el.querySelectorAll('.part[open]')].map((d) => d.id.replace('part-', ''));
-  const redraw = () => edit(el, { params, open: openParts() });
+  /** While saving and drawing the page again nobody can type: that typing would be lost. */
+  const lock = (on) => el.querySelectorAll('#biz, #part-photos').forEach((x) => { x.inert = on; });
+  const redraw = async () => {
+    lock(true);
+    try { await edit(el, { params, open: openParts() }); } catch (err) { lock(false); toast(err.message, 'error'); }
+  };
 
   /** The public fields as they are in the form now. */
   const readRecord = () => {
@@ -373,8 +386,8 @@ export default async function edit(el, { params, query, open }) {
       owner_messenger: nul(val(form, 'owner_messenger')), owner_email: nul(val(form, 'owner_email')),
       notes: nul(val(form, 'notes')), consent_to_publish: $('#consent').checked, consent_date: nul(val(form, 'consent_date')),
     };
-    // No typing while it saves: the page is drawn again afterwards, and that would lose it
-    const saving = (on) => { busy($('#save'), on); el.querySelectorAll('#biz, #part-photos').forEach((x) => { x.inert = on; }); };
+    const btn = $('#save');
+    const saving = (on) => { busy(btn, on); lock(on); };
     saving(true);
     try {
       if (record.featured_scope === 'province' && place.hasProvince !== true) {
@@ -382,6 +395,8 @@ export default async function edit(el, { params, query, open }) {
         featureHint();
         if (scopeIssue()) { saving(false); showMistakes(findMistakes(typed()), 'Not saved.'); return false; }
       }
+      // Photo descriptions save on their own; one that failed before is tried again here
+      for (const input of el.querySelectorAll('[data-alt]')) if (input.value !== input.defaultValue) await saveAlt(input);
       let saved;
       if (b) saved = await must(sb.from('businesses').update(record).eq('id', b.id).select('id').single());
       else saved = await must(sb.from('businesses').insert(record).select('id').single());
@@ -389,7 +404,7 @@ export default async function edit(el, { params, query, open }) {
       forgetUnsaved();
       window.dispatchEvent(new Event('kb:changed'));
       toast(b ? 'Saved.' : 'Listing created. Now add photos below.');
-      if (b) await redraw(); else location.hash = `#/listings/${saved.id}?part=photos`;
+      if (b) { await redraw(); busy(btn, false); } else location.hash = `#/listings/${saved.id}?part=photos`;
       return true;
     } catch (err) {
       saving(false);
@@ -402,11 +417,12 @@ export default async function edit(el, { params, query, open }) {
   form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
 
   // Preview: the link opens a new tab, which draws the page from what is put in storage here
-  let photos = b ? null : [];   // null: still loading
+  let photos = b ? null : [];   // null: still loading, false: could not be loaded
   $('#preview').addEventListener('click', (e) => {
     const missing = findMistakes(typed()).filter(([field]) => PREVIEW_NEEDS.includes(field));
     if (missing.length) { e.preventDefault(); showMistakes(missing, 'No preview yet.'); return; }
-    if (!photos) { e.preventDefault(); toast('The photos are still loading. Try again in a moment.'); return; }
+    if (!photos) { e.preventDefault(); toast(photos === null ? 'The photos are still loading. Try again in a moment.'
+      : 'No preview yet: the photos could not be loaded. Press "Try again" in the Photos part first.', photos === null ? undefined : 'error'); return; }
     const withText = photos.map((ph) => ({ ...ph, alt_text: el.querySelector(`[data-alt="${ph.id}"]`)?.value.trim() || null }));
     const record = readRecord();
     const category = cats.find((c) => c.id === record.category_id);
@@ -463,12 +479,36 @@ export default async function edit(el, { params, query, open }) {
   }
 }
 
+async function saveAlt(input) {
+  const before = input.defaultValue;
+  input.defaultValue = input.value;   // on its way: no longer unsaved typing
+  try { await must(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); }
+  catch (err) { input.defaultValue = before; throw err; }
+}
+
+// The photo list on the screen. Saving draws the page again, so an upload that is still running then ends in a new list.
+let shown = null;   // { id, load }
+
+/** onCount(text for the closed part, the photos; false when they could not be loaded). */
 async function photosManager(box, b, pkgs, onCount) {
-  const fresh = await must(sb.from('businesses').select('package_id').eq('id', b.id).single());
+  const mine = { id: b.id, load: () => photosManager(box, b, pkgs, onCount) };
+  shown = mine;
+  let fresh; let photos;
+  try {
+    fresh = await must(sb.from('businesses').select('package_id').eq('id', b.id).single());
+    photos = await must(sb.from('business_photos').select('*').eq('business_id', b.id).order('sort_order').order('created_at'));
+  } catch (err) {
+    if (shown !== mine) return;
+    mount(box, html`${errorBox(err)}<p><button type="button" class="btn">Try again</button></p>`);
+    box.querySelector('button').addEventListener('click', mine.load);
+    onCount('Not loaded', false);
+    return;
+  }
+  if (shown !== mine) return;   // a newer list is on its way
   const pkg = pkgs.find((k) => k.id === fresh.package_id);
   const limit = pkg ? pkg.photo_limit : 1;
-  const photos = await must(sb.from('business_photos').select('*').eq('business_id', b.id).order('sort_order').order('created_at'));
   const left = Math.max(0, limit - photos.length);
+  const typing = [...box.querySelectorAll('[data-alt]')].filter((i) => i.value !== i.defaultValue);   // while photos were uploading
 
   mount(box, html`
     <p class="part__who">${photos.length} of ${limit} allowed by the ${pkg?.name || 'current'} package. The first photo is the cover. Big photos are made smaller for you.</p>
@@ -489,14 +529,15 @@ async function photosManager(box, b, pkgs, onCount) {
         <div id="upload-status" class="small muted" aria-live="polite"></div>
       </div>` : html`<p class="notice">Photo limit reached. Delete a photo or change to a bigger package to add more.</p>`}`);
 
+  for (const old of typing) {
+    const input = box.querySelector(`[data-alt="${old.dataset.alt}"]`);
+    if (input) input.value = old.value;
+  }
   onCount(`${photos.length} of ${limit}`, photos);
-  const reload = () => photosManager(box, b, pkgs, onCount);
+  const reload = () => { if (shown.id === b.id) shown.load(); };
 
   box.querySelectorAll('[data-alt]').forEach((input) => input.addEventListener('change', async () => {
-    const before = input.defaultValue;
-    input.defaultValue = input.value;   // on its way: no longer unsaved typing
-    try { await must(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); toast('Photo description saved.'); }
-    catch (err) { input.defaultValue = before; toast(err.message, 'error'); }
+    try { await saveAlt(input); toast('Photo description saved.'); } catch (err) { toast(err.message, 'error'); }
   }));
 
   box.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', async () => {
