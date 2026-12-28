@@ -881,8 +881,8 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 /* --------------------------------------------------------------------------
    11. Home hero
    -------------------------------------------------------------------------- */
-/* Above the sticky category strip (z 40), below the header (z 50): a suggestion
-   list under the search can overlap the strip. The hero itself never does. */
+/* Above the sections below it, under the header (z 50): a suggestion list under the search can
+   hang over the categories. */
 .hero { z-index: 41; }
 
 .hero__inner {
@@ -1697,6 +1697,12 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 .row-card--more .row-card__title { color: var(--teal-800); }
 .row-card--more .row-card__chev { display: grid; color: #fff; background: var(--teal-700); }
 
+/* Home on phones: three short rows and the directory tile; the rest are one tap away */
+@media (max-width: 699px) {
+  .row-grid--home > li:nth-child(n + 4):not(:last-child),
+  .row-grid--home .row-card__desc { display: none; }
+}
+
 /* --------------------------------------------------------------------------
    17. Browse by province — grouped by island
    -------------------------------------------------------------------------- */
@@ -1778,7 +1784,8 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 
 /* --------------------------------------------------------------------------
-   18. How it works — illustrated steps (bento)
+   18. How it works — one short list on phones; illustrated cards from 640px,
+   two in a row, then all four from 1200px
    -------------------------------------------------------------------------- */
 .how-grid { display: grid; gap: var(--s-3); }
 .how-card {
@@ -1839,12 +1846,37 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   background: var(--ink-900);
 }
 
-@media (min-width: 900px) {
-  .how-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s-4); }
-  .how-card { grid-column: span 5; }
-  .how-card--wide { grid-column: span 7; }
-  .how-card__viz { min-height: 236px; }
-  .how-card__body { padding: 24px 28px 28px; }
+/* Phones: one panel, the number beside its step; no illustrations, and "Step one" is only read out */
+@media (max-width: 639px) {
+  .how-grid { gap: 0; border-radius: var(--r-2xl); border: 1px solid var(--line); box-shadow: var(--shadow-xs); }
+  .how-card { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .how-card + .how-card { border-top: 1px solid var(--line); }
+  .how-card__viz { display: none; }
+  .how-card__body { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; padding: var(--s-4); }
+  .step-label { grid-row: 1 / span 2; align-self: start; }
+  .step-label__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .how-card__title { grid-column: 2; margin-top: 0; font-size: var(--fs-17); line-height: max(26px, 1.25em); }   /* 26px: as tall as the number */
+  .how-card__text { grid-column: 2; margin-top: 2px; font-size: var(--fs-15); line-height: 1.45; }
+}
+@media (min-width: 640px) {
+  .how-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+  /* The illustrations in a row are one height, so the texts under them line up */
+  @supports (grid-template-rows: subgrid) {
+    .how-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+  }
+}
+@media (min-width: 1200px) {
+  .how-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .how-card__viz { padding-inline: var(--s-4); }
+  .how-card__title { font-size: var(--fs-18); }
+  .how-card__text { font-size: var(--fs-15); }
 }
 
 /* Viz: Messenger chat */
@@ -1959,7 +1991,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 
 /* Viz: flow (search → find → call or message) */
 .flow { display: flex; align-items: flex-start; justify-content: center; width: 100%; max-width: 460px; }
-.flow__step { display: grid; flex: none; justify-items: center; gap: 10px; width: 84px; text-align: center; }
+.flow__step { display: grid; flex: none; justify-items: center; gap: 10px; width: 68px; text-align: center; }
 .flow__node {
   --icon: 24px;
   --icon-stroke: 1.6;
@@ -1976,7 +2008,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 .flow__label { font-size: var(--fs-12); font-weight: 600; line-height: 1.3; color: var(--text-2); }
 .flow__line {
   flex: 1;
-  min-width: 16px;
+  min-width: 12px;
   height: 2px;
   margin-top: 27px;
   border-radius: 2px;
@@ -2054,7 +2086,6 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   position: absolute;
   left: 226px;
   top: 2px;
-  display: none;
   padding: 8px 14px;
   border-radius: var(--r-lg) var(--r-lg) var(--r-lg) 4px;
   font-size: var(--fs-14);
@@ -2063,8 +2094,10 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   background: #fff;
   box-shadow: 0 12px 24px -12px rgba(122, 69, 4, .6);
 }
-@media (min-width: 520px) {
-  .cta__bubble { display: block; }   /* only where it fits beside the third tile */
+/* Phones: words and buttons only (the bubble would not fit beside the third tile either) */
+@media (max-width: 519px) {
+  .cta__art { display: none; }
+  .cta__text { font-size: var(--fs-16); }
 }
 @media (min-width: 900px) {
   .cta {
@@ -2690,7 +2723,6 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 @media (max-width: 359px) {
   .cat-panel { padding-inline: var(--s-1); }
   .cat__label { font-size: var(--fs-11); }
-  .flow__step { width: 70px; }
   .actions__more { gap: 6px; }
   .act { padding-inline: 0; font-size: 10px; }
   .tab { font-size: 10px; letter-spacing: -0.02em; }
@@ -2955,7 +2987,7 @@ select.input {
 .combo-list li.combo-empty { color: var(--text-2); cursor: default; background: none; box-shadow: none; }
 
 /* In the hero the list spans the whole search field and uses the dark glass look.
-   .search (z 2) sits above the popular chips and the hero (z 41) above the category strip. */
+   .search (z 2) sits above the popular chips and the hero (z 41) above the next section. */
 .search .combo { position: static; }
 .search .combo-list {
   color-scheme: dark;
@@ -3114,15 +3146,46 @@ select.input {
 .dir-search__input::placeholder { color: var(--text-3); opacity: 1; }
 .dir-search__input:focus { outline: none; }
 .dir-search__input[aria-invalid="true"] { text-decoration: underline wavy var(--off-dot) 1px; text-underline-offset: 4px; }
-.dir-search__btn { margin-top: 6px; }
+.dir-search__btn { min-width: 0; margin-left: 6px; }
 @media (forced-colors: active) {
   .dir-search__field:focus-within { outline: 2px solid CanvasText; outline-offset: -2px; }
 }
-/* One row from 768px */
-@media (min-width: 768px) {
+/* One row from 640px */
+@media (min-width: 640px) {
   .dir-search { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; }
   .dir-search__field + .dir-search__field::before { left: 0; right: auto; top: 14px; bottom: 14px; width: 1px; height: auto; }
-  .dir-search__btn { margin: 0 0 0 6px; padding: 0 28px; }
+}
+@media (min-width: 768px) {
+  .dir-search__btn { padding: 0 28px; }
+}
+/* Below that: "what" on the first line, "where" and the button on the second */
+@media (max-width: 639px) {
+  .dir-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .dir-search__field:first-child { grid-column: 1 / -1; }
+  .dir-search__field + .dir-search__field::before { right: -40px; }   /* the line runs on above the button */
+  .dir-search__btn { margin-top: 6px; }
+}
+/* Phones: a slim header, so businesses show sooner. No intro line, and Search is an icon button.
+   The labels take no room but are still read out (font-size 0, not display: none), and each one
+   still makes its whole field the tap target; the icon and the placeholder say what goes where. */
+@media (max-width: 767px) {
+  .dir-head { padding-block: var(--s-4); }
+  .dir-head__title { font-size: var(--fs-h2); }
+  .dir-head__intro { display: none; }
+  .dir-search { margin-top: var(--s-3); padding: 4px; }
+  .dir-search__field { min-height: 48px; padding-block: 4px; border-radius: calc(var(--r-xl) - 4px); }
+  .dir-search__text { gap: 0; }
+  .dir-search__label { font-size: 0; line-height: 0; }
+  .dir-search__input { text-overflow: ellipsis; }
+  .dir-search__btn { width: 48px; min-height: 0; height: 44px; padding: 0; border-radius: calc(var(--r-xl) - 4px); }
+  .dir-search__btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* "We could not find ..." under the search */
@@ -3141,8 +3204,8 @@ select.input {
 .dir-search__msg:empty { margin: 0; }
 .dir-search__msg .i { margin-top: 1px; color: var(--off-dot); }
 
-/* Place suggestions on the light search: the list spans the whole search, like the dark one
-   in the home hero (place-kind icons: section 30) */
+/* Place suggestions on the light search: the list is as wide as the place field, like the dark
+   one in the home hero (place-kind icons: section 30) */
 .dir-search .combo { position: static; }
 .dir-search .combo-list {
   top: calc(100% + 8px);
@@ -3151,7 +3214,15 @@ select.input {
   box-shadow: var(--shadow-md);
 }
 
-/* Category strip: the homepage strip, here the category filter (aria-current = chosen) */
+/* Phones: the place field is narrow, so its list runs on under the button beside it (48px + 6px) */
+@media (max-width: 767px) {
+  .dir-search .combo-list { right: -54px; }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .dir-search .combo-list { left: -80px; }
+}
+
+/* Category strip (section 12): the category filter (aria-current = chosen) */
 .dir-catbar { border-top: 1px solid var(--line); }
 
 /* Results bar: count + filter chips + sort */
@@ -3182,6 +3253,21 @@ select.input {
 .dir-sort { display: flex; flex: none; align-items: center; gap: var(--s-2); }
 .dir-sort__label { font-size: var(--fs-14); font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .dir-sort__select { width: auto; min-height: 44px; padding-block: 8px; }
+/* Phones: the filter chips get the first line (so Tab still goes from top to bottom), the count and
+   the sort share the next one; with large text the sort drops below the count. The sort's label is
+   still read out. */
+@media (max-width: 767px) {
+  .dir-results { padding-top: var(--s-3); }
+  .dir-bar { gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3); }
+  .dir-bar__main { display: contents; }
+  .dir-active { order: -1; flex: 1 0 100%; }
+  .dir-count { flex: 1 1 9em; min-width: 0; min-height: 0; font-size: var(--fs-14); line-height: 1.35; }
+  .dir-sort { gap: 0; }
+  .dir-sort__label { width: 0; overflow: hidden; font-size: 0; }
+  select.dir-sort__select { padding-inline: 12px 34px; background-position: right 11px center; }
+  /* Nothing found (the count is then only read out): nothing to sort either */
+  .dir-bar:has(.dir-count.sr-only) .dir-sort { display: none; }
+}
 
 /* Active filters as removable chips */
 .dir-active { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }

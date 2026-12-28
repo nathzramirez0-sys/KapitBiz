@@ -76,7 +76,7 @@ export default {
     kind: { region: 'Region', province: 'Province', city: 'City / Municipality' },
   },
 
-  // Short labels for the category strip on the homepage. New categories show their full name.
+  // Short labels for the category strip in the directory. New categories show their full name.
   categories: {
     all: 'All',
     short: {
@@ -127,7 +127,7 @@ export default {
     howArt: {
       chatChannel: 'Messenger',
       chatOut: "Hi! I'd like to list my business.",
-      chatIn: "Sure — send us your business name and town, and we'll set up your page for you.",
+      chatIn: "Sure! What's your business name and town?",
       live: 'Live',
       call: 'Call',
       message: 'Message',

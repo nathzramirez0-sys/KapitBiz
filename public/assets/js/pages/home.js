@@ -1,7 +1,7 @@
 // Homepage: dark hero with search (and a preview built from real listings on desktop),
-// category strip, categories, featured rail, more to discover, provinces by island group,
+// categories, featured rail, more to discover, provinces by island group,
 // how it works, and the call to action. Every list comes from the database; nothing is invented.
-import { html, mount, append } from '../lib/html.js';
+import { html, mount } from '../lib/html.js';
 import { rpc, getCategories, photoUrl } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { t } from '../i18n/index.js';
@@ -90,13 +90,13 @@ const categoriesSkeleton = () => skeleton(html`<div class="cat-panel"><ul class=
   ${times(CAT_TILES, () => html`<li><span class="cat">${skBox('squircle')}<span class="cat__label">${skLine('', 80)}${skLine('', 50)}</span></span></li>`)}
 </ul></div>`);
 const featuredSkeleton = () => skeleton(html`<ul class="list-reset rail">${times(FEATURED_CARDS, () => html`<li>${businessCardSkeleton()}</li>`)}</ul>`);
-const moreSkeleton = () => skeleton(html`<ul class="list-reset row-grid">${times(MORE_ROWS, () => html`<li>${rowCardSkeleton()}</li>`)}</ul>`);
+const moreSkeleton = () => skeleton(html`<ul class="list-reset row-grid row-grid--home">${times(MORE_ROWS, () => html`<li>${rowCardSkeleton()}</li>`)}</ul>`);
 const areasSkeleton = () => skeleton(html`<div class="provinces">${AREA_GROUPS.map((n) => html`<div class="prov-group">
   ${skLine('prov-group__title', 30)}
   <ul class="list-reset prov-list">${times(n, () => html`<li><span class="prov sk-row">${skLine('', 60)}${skBox('sk-pill')}</span></li>`)}</ul>
 </div>`)}</div>`);
 
-/** The four illustrated "How it works" cards. The illustrations are fixed; their text is in i18n. */
+/** The four "How it works" steps, illustrated from 640px. The illustrations are fixed; their text is in i18n. */
 function howCards() {
   const steps = t('home.how');
   const art = t('home.howArt');
@@ -132,10 +132,10 @@ function howCards() {
   ];
   return html`<ol class="list-reset how-grid">${viz.map((v, i) => {
     const s = (Array.isArray(steps) && steps[i]) || {};
-    return html`<li class="how-card${i === 0 || i === 3 ? ' how-card--wide' : ''}">
+    return html`<li class="how-card">
       <div class="how-card__viz" aria-hidden="true">${v}</div>
       <div class="how-card__body">
-        <p class="step-label"><span class="step-label__n">${s.n || String(i + 1).padStart(2, '0')}</span>${s.label || ''}</p>
+        <p class="step-label"><span class="step-label__n">${s.n || String(i + 1).padStart(2, '0')}</span><span class="step-label__text">${s.label || ''}</span></p>
         <h3 class="how-card__title">${s.title || ''}</h3>
         ${s.text ? html`<p class="how-card__text">${s.text}</p>` : ''}
       </div>
@@ -180,12 +180,6 @@ export async function homePage({ signal }) {
         <div class="hero__visual" id="home-preview" aria-hidden="true"><div class="pv__halo"></div></div>
       </div>
     </section>
-
-    <nav class="catbar" aria-label="${t('a11y.categoriesNav')}">
-      <ul class="list-reset catbar__list" id="home-catbar">
-        <li><a class="catbar__item" href="/directory">${icon('layout-grid')}${t('categories.all')}</a></li>
-      </ul>
-    </nav>
 
     <section class="section" aria-labelledby="cat-title">
       <div class="container">
@@ -275,14 +269,12 @@ export async function homePage({ signal }) {
   // (its skeleton goes too: a hidden section never stays "loading")
   const hideSection = (sel) => { const el = $(sel); const s = el?.closest('section'); if (s) { el.replaceChildren(); s.hidden = true; } };
 
-  // ---- Categories: the sticky strip and the tile grid (one cached request) ----
+  // ---- Categories: the tiles (one cached request) ----
   section('#home-categories', async () => {
     const cats = await getCategories();
     if (signal.aborted) return;
     if (!cats.length) { hideSection('#home-categories'); return; }
     const looks = cats.map((c) => ({ c, look: categoryLook(c) }));
-    append($('#home-catbar'), html`${looks.map(({ c, look }) => html`<li>
-      <a class="catbar__item" href="${catHref(c)}" ${look.short !== c.name ? html`aria-label="${c.name}"` : ''}>${icon(look.icon)}${look.short}</a></li>`)}`);
     mount($('#home-categories'), html`<div class="cat-panel"><ul class="list-reset cat-grid">
       ${looks.map(({ c, look }) => html`<li><a class="cat" href="${catHref(c)}">
         <span class="squircle ${look.tone}" aria-hidden="true">${icon(look.icon)}</span><span class="cat__label">${c.name}</span></a></li>`)}
@@ -327,7 +319,7 @@ export async function homePage({ signal }) {
     const skip = new Set(shown.map((b) => b.id));
     const more = rows.filter((b) => !b.is_featured && !skip.has(b.id)).slice(0, 5);
     if (!more.length) { hideSection('#home-more'); return; }
-    mount($('#home-more'), html`<ul class="list-reset row-grid">
+    mount($('#home-more'), html`<ul class="list-reset row-grid row-grid--home">
       ${more.map((b) => html`<li>${rowCard(b)}</li>`)}
       <li>${directoryRowCard(t('home.moreAllTitle'), t('home.moreAllText'))}</li>
     </ul>`);

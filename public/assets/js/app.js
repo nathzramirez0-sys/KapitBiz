@@ -37,14 +37,14 @@ if (!isConfigured()) {
 
 // Each route sets its page chrome first (see setChrome in components/layout.js):
 // the phone tab bar everywhere, except business pages, where the Call/Message dock replaces it;
-// the sticky category strip on the homepage and the directory (its category filter).
+// the sticky category strip on the directory (its category filter).
 // The nav is marked right away too, so the tab bar does not point at the previous page while
 // the new one loads (start() marks it again once the page is drawn).
 const TABBAR = { tabbar: true };
 const CATBAR = { tabbar: true, catbar: true };
 const page = (handler, chrome = TABBAR) => (ctx) => { setChrome(chrome); markActiveNav(ctx.path); return handler(ctx); };
 
-route('/', page(homePage, CATBAR));
+route('/', page(homePage));
 route('/directory', page(directoryPage, CATBAR));
 route('/search', page(directoryPage, CATBAR));
 route('/b/:slug', page(businessPage, { dock: true }));

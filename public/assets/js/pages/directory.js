@@ -48,7 +48,7 @@ export async function directoryPage({ query, signal }) {
               ${icon('map-pin')}
               <div class="dir-search__text" id="dir-place"></div>
             </div>
-            <button class="btn btn--primary btn--lg dir-search__btn" type="submit">${icon('search')}${t('common.search')}</button>
+            <button class="btn btn--primary btn--lg dir-search__btn" type="submit">${icon('search')}<span class="dir-search__btn-text">${t('common.search')}</span></button>
           </form>
           <p class="dir-search__msg" id="dir-place-msg" aria-live="polite"></p>
         </div>
