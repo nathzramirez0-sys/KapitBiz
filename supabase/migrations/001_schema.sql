@@ -438,10 +438,32 @@ returns tsquery language sql immutable set search_path = '' as $$
    where w <> '' and char_length(w) <= 40
 $$;
 
+-- Open at that moment? The same rules as the "Open now" badge (public/assets/js/lib/hours.js):
+-- Philippine time; "24:00" is midnight at the end of the day; a range that ends before it starts
+-- runs past midnight, so yesterday's counts too; no opening hours = not known, so not open.
+create or replace function public.is_open_at(p_hours jsonb, p_at timestamptz default now())
+returns boolean language sql stable set search_path = '' as $$
+  select exists (
+    select 1
+      from (values (0), (1)) d(ago)   -- today, yesterday
+      cross join lateral (select p_at at time zone 'Asia/Manila' as t) m
+      cross join lateral (select p_hours -> to_char(m.t - make_interval(days => d.ago), 'dy') as ranges) x
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(x.ranges) = 'array' then x.ranges else '[]'::jsonb end) r(v)
+      cross join lateral (select btrim(r.v ->> 0) as opens, btrim(r.v ->> 1) as closes) w
+      -- "HH:MM" texts of the same length sort in time order
+      cross join lateral (select lpad(w.opens, 5, '0') collate "C" as o, lpad(w.closes, 5, '0') collate "C" as c,
+                                 to_char(m.t, 'HH24:MI') collate "C" as at) h
+     where w.opens  ~ '^([01]?[0-9]|2[0-3]):[0-5][0-9]$|^24:00$'
+       and w.closes ~ '^([01]?[0-9]|2[0-3]):[0-5][0-9]$|^24:00$'
+       and case d.ago when 0 then h.at >= h.o and (h.at < h.c or h.c < h.o)
+                      else h.c < h.o and h.at < h.c end)
+$$;
+
 -- Directory search. Featured listings whose scope covers the chosen place come first.
 -- `hours` is returned so listing cards can show "Open now" / "Closed now". Postgres cannot change
--- a function's result columns in place, so the old version is dropped first (safe to re-run).
+-- a function's result columns or parameters in place, so the old version is dropped first (safe to re-run).
 drop function if exists public.search_businesses(text, integer, integer, integer, integer, text, integer, integer);
+drop function if exists public.search_businesses(text, integer, integer, integer, integer, text, integer, integer, boolean);
 create or replace function public.search_businesses(
   p_q            text    default null,
   p_region_id    integer default null,
@@ -450,7 +472,8 @@ create or replace function public.search_businesses(
   p_category_id  integer default null,
   p_sort         text    default 'relevance',   -- relevance | name | newest
   p_limit        integer default 24,
-  p_offset       integer default 0
+  p_offset       integer default 0,
+  p_open_now     boolean default false          -- true: only businesses open right now
 )
 returns table (
   id uuid, slug text, name text, short_description text, tags text[],
@@ -480,6 +503,7 @@ language sql stable set search_path = '' as $$
       and (p_province_id is null or b.province_id = p_province_id)
       and (p_location_id is null or b.location_id = p_location_id)
       and (p_category_id is null or b.category_id = p_category_id)
+      and (p_open_now is not true or public.is_open_at(b.hours))
   )
   select h.id, h.slug, h.name, h.short_description, h.tags,
          c.name, c.slug, c.icon,

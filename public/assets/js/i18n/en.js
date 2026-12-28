@@ -1,8 +1,8 @@
 /**
  * KapitBiz — all visible text of the public website (English).
  * ============================================================
- * To add Filipino later: copy this file to fil.js, translate the values (not the
- * keys), and register it in i18n/index.js.
+ * The Filipino version is fil.js: same keys, same {placeholders}. Change both files together
+ * (`npm test` finds a key, placeholder or link that is missing on either side).
  *
  * {brand}, {name}, {count} ... are placeholders filled in by the code.
  * Long pages (about, faq, terms, privacy) are simple HTML that YOU write; the
@@ -29,6 +29,7 @@ export default {
     categoriesNav: 'Categories',
     footerNav: 'Footer',
     popularSearches: 'Popular searches',
+    language: 'Language',
   },
 
   nav: {
@@ -37,6 +38,8 @@ export default {
     packages: 'Packages',
     howItWorks: 'How it works',
     about: 'About',
+    tabHowItWorks: 'How it works',   // the same two in the phone menu, where space is tight
+    tabAbout: 'About',
     faq: 'FAQ',
     listYourBusiness: 'List your business',
   },
@@ -152,6 +155,7 @@ export default {
     sortRelevance: 'Best match',
     sortName: 'Name (A–Z)',
     sortNewest: 'Newest',
+    openNow: 'Open now',
     anyCategory: 'All categories',
     activeFilters: 'Active filters',
     queryChip: '“{q}”',
@@ -162,6 +166,9 @@ export default {
     emptyTitle: 'No businesses found',
     emptyText: 'Try a different keyword, a nearby town, or clear the filters.',
     emptyAll: 'No businesses are listed yet. Please check back soon.',
+    emptyOpenTitle: 'Nothing open right now',
+    emptyOpenText: 'Nothing that matches your search is open at this time. Businesses without opening hours are left out.',
+    showClosed: 'Show closed ones too',
     searchEverywhere: 'Search “{q}” everywhere',
     tryPopular: 'Popular searches',
     emptyOwner: 'Own a business here? Be the first to be listed.',
@@ -202,6 +209,7 @@ export default {
 
   business: {
     title: '{name} in {city}, {area}',
+    summary: '{name} — {category} in {place}. {text}',   // search results, link previews, Share
     openNow: 'Open now',
     closedNow: 'Closed now',
     open24: 'Open 24 hours',
@@ -239,6 +247,9 @@ export default {
     moreContact: 'More ways to contact',
     quickContact: 'Quick contact',
     openInMaps: 'Open in Maps',
+    mapLabel: 'Map of {name}',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
     newTab: '(opens in a new tab)',
     noPhotos: 'No photos yet',
     coverLabel: 'No photos yet. {category} artwork shown instead.',
@@ -274,6 +285,9 @@ export default {
     emptyTitle: 'Packages coming soon',
     empty: 'Packages will be posted soon. Message us for details.',
     emptyCta: 'Message us',
+    exampleTitle: 'What will your page look like?',
+    exampleText: 'Open a business page and look around.',
+    exampleLink: 'See an example page',
     helpTitle: 'Not sure which package fits?',
     helpText: 'Message us. We help you choose and set up your page for you.',
     helpLink: 'See how it works',
@@ -374,11 +388,12 @@ export default {
         { q: 'How accurate are the listings?', a: 'We check details when we add them, but we cannot verify everything, and things change. Please confirm hours and prices with the business directly.' },
       ],
     },
-    // Terms and Privacy: a plain-language DRAFT (22 December 2026), not legal advice. Have a
+    // Terms and Privacy: a plain-language DRAFT (December 2026), not legal advice. Have a
     // lawyer check both before you rely on them. {owner}, {address}, {phone}, {payments} and
     // {email} come from config.contact. Change "Last updated" whenever you change the text.
     legalDraft: '<strong>Draft.</strong> Some details on this page, such as who runs {brand} and how to reach us, are still being filled in.',
     legalNoAddress: 'the Philippines',
+    englishOnly: '',   // fil.js: says that Terms and Privacy are in English
     terms: {
       eyebrow: 'Legal',
       title: 'Terms of Use',
@@ -448,7 +463,7 @@ export default {
       description: 'How {brand} handles personal information, and your rights under the Data Privacy Act.',
       lead: 'What we collect, how we use it, and your rights under the Data Privacy Act.',
       html: `
-        <p>Last updated: 22 December 2026</p>
+        <p>Last updated: 28 December 2026</p>
         <p>This policy explains what personal information {brand} collects, why, and your rights under the Data Privacy Act of 2012 (Republic Act No. 10173).</p>
         <h2>1. Who is responsible</h2>
         <p>{brand} is run by {owner}, based in {address}. {owner} decides how personal information on {brand} is used and also acts as our Data Protection Officer. Contact: {email} or {phone}.</p>
@@ -456,7 +471,8 @@ export default {
         <ul>
           <li>You can search and read listings without an account. We do not ask for your name or contact details.</li>
           <li>We do not use advertising or tracking tools, and we never sell information.</li>
-          <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab.</li>
+          <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab. If you change the language, your browser also remembers that choice until you clear your browsing data.</li>
+          <li>Some business pages show a map. Your browser gets the map pictures straight from OpenStreetMap (run by the OpenStreetMap Foundation), which can then see your IP address and that you came from {brand}.</li>
           <li>Our hosting provider (Cloudflare) and database provider (Supabase) handle technical information such as your IP address, browser type and the pages you open, to deliver the site and protect it from abuse. Cloudflare may set a cookie for that purpose.</li>
           <li>When you tap Call, Messenger, WhatsApp, Map or a business's website, you leave {brand}. What you send there goes to the business or to that service (such as Meta or Google), not to us.</li>
           <li>If you message, call or email us, we use your name, contact details and message only to help you.</li>
@@ -512,4 +528,8 @@ export default {
         <p>We will post changes on this page and update the date at the top. If a change affects how we use the private details of listed owners, we will tell them directly.</p>`,
     },
   },
+
+  // Translations of texts that come from the database or config.js (see td() in i18n/index.js).
+  // Empty here: in English they are shown as they are.
+  data: {},
 };

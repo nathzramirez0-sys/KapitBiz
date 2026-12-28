@@ -25,7 +25,7 @@ export default async function settings(el, { user }) {
     <section class="panel">
       <h2>Site settings</h2>
       <p>Brand name, contact details, colors and the Supabase address live in <code>public/assets/js/config.js</code>.
-        Website text lives in <code>public/assets/js/i18n/en.js</code>. Edit them in GitHub and the site updates after deploy.</p>
+        Website text lives in <code>public/assets/js/i18n/en.js</code> (English) and <code>fil.js</code> (Filipino). Edit them in GitHub and the site updates after deploy.</p>
       <p class="muted small">Supabase project: ${config.supabase.url}</p>
     </section></div></div>`);
 

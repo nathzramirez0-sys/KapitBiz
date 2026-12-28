@@ -1,13 +1,13 @@
 // Business directory (/directory and /search).
 // Light page header with the search (what + where), the sticky category strip as the category
 // filter, then the results: count (aria-live), sort, removable filter chips, cards and "Load more".
-// Every filter lives in the URL (?q=, ?category=, ?city=, ?province=, ?region=, ?sort=), so any
+// Every filter lives in the URL (?q=, ?category=, ?city=, ?province=, ?region=, ?open=1, ?sort=), so any
 // view can be shared, and links from other pages (home, place pages, business tags) keep working.
 import { html, mount } from '../lib/html.js';
 import { rpc, select, getCategories, getRegions, getProvinces } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
 import { setQuery } from '../lib/router.js';
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 import { showResults, resultsPlaceholder } from '../components/results.js';
 import { placeSearch } from '../components/place-search.js';
 import { categoryLook } from '../components/categories.js';
@@ -25,6 +25,7 @@ export async function directoryPage({ query, signal }) {
     q: (query.get('q') || '').trim(),
     category: query.get('category') || '',
     sort: SORTS.some(([v]) => v === sortParam) ? sortParam : 'relevance',
+    open: query.get('open') === '1', // only businesses open right now (Philippine time)
     place: null, // { kind: 'city' | 'province' | 'region', id, name, area_slug }
   };
 
@@ -65,6 +66,7 @@ export async function directoryPage({ query, signal }) {
             <p class="dir-count" id="dir-count" aria-live="polite" tabindex="-1">${t('a11y.loading')}</p>
             <ul class="list-reset dir-active" id="dir-active" aria-label="${t('directory.activeFilters')}" hidden></ul>
           </div>
+          <button class="dir-open" id="dir-open" type="button" aria-pressed="${state.open}">${t('directory.openNow')}</button>
           <div class="dir-sort">
             <label class="dir-sort__label" for="dir-sort">${t('directory.sort')}</label>
             <select class="input dir-sort__select" id="dir-sort">
@@ -84,6 +86,7 @@ export async function directoryPage({ query, signal }) {
   const countEl = $('#dir-count');
   const chipList = $('#dir-active');
   const sortSel = $('#dir-sort');
+  const openBtn = $('#dir-open');
   const resultsEl = $('#results');
   const section = $('.dir-results');
   const catbar = $('.dir-catbar');
@@ -108,6 +111,7 @@ export async function directoryPage({ query, signal }) {
     if (s.q) p.set('q', s.q);
     if (s.category) p.set('category', s.category);
     if (s.place) p.set(s.place.kind, s.place.kind === 'city' ? String(s.place.id) : s.place.area_slug);
+    if (s.open) p.set('open', '1');
     if (s.sort !== 'relevance') p.set('sort', s.sort);
     return p;
   };
@@ -121,7 +125,7 @@ export async function directoryPage({ query, signal }) {
       ${list.map((c) => {
         const look = categoryLook(c);
         return html`<li><a class="catbar__item" href="/directory" data-cat="${c.slug}"
-          ${look.short !== c.name ? html`aria-label="${c.name}"` : ''}>${icon(look.icon)}${look.short}</a></li>`;
+          ${look.short !== td(c.name) ? html`aria-label="${td(c.name)}"` : ''}>${icon(look.icon)}${look.short}</a></li>`;
       })}`);
     updateCats();
   }
@@ -138,6 +142,16 @@ export async function directoryPage({ query, signal }) {
     catList.scrollLeft = a.parentElement.offsetLeft - (catList.clientWidth - a.offsetWidth) / 2;
   }
   renderCats();
+
+  // ---- Open now and the sort work right away: a choice made while the lists below still load is
+  // used by the first search ----
+  let ready = false;
+  sortSel.addEventListener('change', () => { state.sort = sortSel.value; if (ready) run(); });
+  openBtn.addEventListener('click', () => {
+    state.open = !state.open;
+    openBtn.setAttribute('aria-pressed', String(state.open));
+    if (ready) run();
+  });
 
   // ---- Lists the filters need (cached for the session after the first visit) ----
   let cats; let regions; let provinces;
@@ -175,19 +189,19 @@ export async function directoryPage({ query, signal }) {
   if (state.category && !cats.some((c) => c.slug === state.category)) state.category = '';
 
   // ---- Removable chips for the active filters ----
-  const activeCount = () => [state.q, state.place, state.category].filter(Boolean).length;
+  const activeCount = () => [state.q, state.place, state.category, state.open].filter(Boolean).length;
   function renderChips() {
     const cat = cats.find((c) => c.slug === state.category);
     const chips = [];
     if (state.q) chips.push({ key: 'q', ic: 'search', label: t('directory.queryChip', { q: state.q }) });
     if (state.place) chips.push({ key: 'place', ic: 'map-pin', label: state.place.name });
-    if (cat) chips.push({ key: 'category', ic: categoryLook(cat).icon, label: cat.name });
+    if (cat) chips.push({ key: 'category', ic: categoryLook(cat).icon, label: td(cat.name) });
     chipList.hidden = !chips.length;
     mount(chipList, html`${chips.map((c) => html`<li>
         <button class="dir-chip" type="button" data-remove="${c.key}" aria-label="${t('directory.removeFilter', { label: c.label })}">
           ${icon(c.ic)}<span class="dir-chip__label">${c.label}</span><span class="dir-chip__x">${icon('x')}</span>
         </button></li>`)}
-      ${chips.length > 1 ? html`<li><button class="dir-clear" type="button" data-remove="all">${t('common.clear')}</button></li>` : ''}`);
+      ${chips.length && activeCount() > 1 ? html`<li><button class="dir-clear" type="button" data-remove="all">${t('common.clear')}</button></li>` : ''}`);
   }
 
   // ---- No results: say what was searched and offer ways out ----
@@ -195,9 +209,12 @@ export async function directoryPage({ query, signal }) {
     const popular = t('home.popular');
     const filtered = activeCount() > 0;
     const widen = state.q && (state.place || state.category);
-    return emptyState(t('directory.emptyTitle'), filtered ? t('directory.emptyText') : t('directory.emptyAll'), html`
+    const [title, text] = state.open ? ['directory.emptyOpenTitle', 'directory.emptyOpenText']
+      : ['directory.emptyTitle', filtered ? 'directory.emptyText' : 'directory.emptyAll'];
+    return emptyState(t(title), t(text), html`
       ${filtered ? html`<div class="dir-empty__actions">
-        ${widen ? html`<button class="btn btn--dark" type="button" data-remove="widen">${icon('search')}${t('directory.searchEverywhere', { q: state.q })}</button>` : ''}
+        ${state.open ? html`<button class="btn btn--dark" type="button" data-remove="open">${icon('clock')}${t('directory.showClosed')}</button>` : ''}
+        ${widen ? html`<button class="btn${state.open ? '' : ' btn--dark'}" type="button" data-remove="widen">${icon('search')}${t('directory.searchEverywhere', { q: state.q })}</button>` : ''}
         <button class="btn" type="button" data-remove="all">${icon('x')}${t('common.clear')}</button>
       </div>` : ''}
       ${Array.isArray(popular) && popular.length ? html`<div class="dir-empty__popular">
@@ -220,7 +237,8 @@ export async function directoryPage({ query, signal }) {
 
     const q = params();
     setQuery({ q: state.q, category: state.category, sort: q.get('sort'),
-      city: q.get('city'), province: q.get('province'), region: q.get('region') });
+      city: q.get('city'), province: q.get('province'), region: q.get('region'), open: q.get('open') });
+    openBtn.setAttribute('aria-pressed', String(state.open));
     updateCats();
     renderChips();
     // A category picked in the stuck strip: bring the results count back into view under it
@@ -235,7 +253,9 @@ export async function directoryPage({ query, signal }) {
       p_location_id: p?.kind === 'city' ? p.id : null,
       p_category_id: category?.id ?? null,
       p_sort: state.sort,
-    }, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView() });
+      ...(state.open && { p_open_now: true }),   // sent only when on: needs database update 006
+    }, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView(),
+      emptyTitle: t(state.open ? 'directory.emptyOpenTitle' : 'directory.emptyTitle') });
     signal.removeEventListener('abort', stop);
   }
 
@@ -284,8 +304,6 @@ export async function directoryPage({ query, signal }) {
     run({ scroll: true });
   });
 
-  sortSel.addEventListener('change', () => { state.sort = sortSel.value; run(); });
-
   // ---- Removing filters: chips, "Clear filters", and the buttons in the empty state ----
   main.querySelector('.dir-results').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-remove]');
@@ -296,6 +314,7 @@ export async function directoryPage({ query, signal }) {
     if (what === 'q' || what === 'all') { state.q = ''; qInput.value = ''; }
     if (what === 'place' || what === 'all' || what === 'widen') { state.place = null; place.clear(); clearPlaceMsg(); }
     if (what === 'category' || what === 'all' || what === 'widen') state.category = '';
+    if (what === 'open' || what === 'all') state.open = false;
     run();
     // the button is gone: keep focus nearby (the next chip, or the results count)
     const buttons = [...chipList.querySelectorAll('button')];
@@ -304,5 +323,6 @@ export async function directoryPage({ query, signal }) {
 
   renderCats(cats);
   revealActiveCat();
+  ready = true;
   await run();
 }

@@ -1,7 +1,7 @@
 // Header, footer, phone tab bar and shared page pieces.
 import { config } from '../config.js';
 import { html, raw, safeUrl } from '../lib/html.js';
-import { t } from '../i18n/index.js';
+import { t, td, lang, LANGUAGES, canChoose } from '../i18n/index.js';
 import { telHref, mailHref, messengerHref } from '../lib/format.js';
 import { icon } from './icons.js';
 
@@ -47,9 +47,18 @@ const TABS = [
   ['/', 'nav.home', 'house'],
   ['/directory', 'nav.directory', 'layout-grid'],
   ['/packages', 'nav.packages', 'package'],
-  ['/contact', 'nav.howItWorks', 'circle-help'],
-  ['/about', 'nav.about', 'info'],
+  ['/contact', 'nav.tabHowItWorks', 'circle-help'],
+  ['/about', 'nav.tabAbout', 'info'],
 ];
+
+/** The other language, named in that language. One tap switches (app.js handles data-lang). */
+const langButton = () => canChoose && LANGUAGES.filter((l) => l.code !== lang).map((l) => html`
+  <button class="header__lang" type="button" data-lang="${l.code}" lang="${l.code}" aria-label="${l.name}" title="${l.name}">${icon('globe')}${l.short}</button>`);
+
+/** All languages, the current one marked. */
+const langSwitch = () => canChoose && html`<div class="lang" role="group" aria-label="${t('a11y.language')}">${icon('globe')}
+  ${LANGUAGES.map((l) => html`<button class="lang__btn" type="button" data-lang="${l.code}" lang="${l.code}" aria-pressed="${l.code === lang}">${l.name}</button>`)}
+</div>`;
 
 export function header() {
   return html`
@@ -60,6 +69,7 @@ export function header() {
         <nav class="nav" aria-label="${t('a11y.mainNav')}">
           ${NAV.map(([href, key]) => html`<a href="${href}" data-nav>${t(key)}</a>`)}
         </nav>
+        ${langButton()}
         <a class="btn btn--light header__cta" href="/contact">${t('nav.listYourBusiness')}${icon('arrow-right')}</a>
       </div>
     </header>`;
@@ -87,7 +97,7 @@ export function footer() {
         <div class="footer__grid">
           <div>
             ${brand()}
-            <p class="footer__tagline">${config.brand.tagline}</p>
+            <p class="footer__tagline">${td(config.brand.tagline)}</p>
           </div>
           <div class="footer__cols">
             <div>
@@ -113,6 +123,7 @@ export function footer() {
         </div>
         <div class="footer__bottom">
           <span>${t('footer.rights', { year: new Date().getFullYear() })}</span>
+          ${langSwitch()}
           <a href="#main">${t('footer.backToTop')}${icon('arrow-up-right')}</a>
         </div>
       </div>

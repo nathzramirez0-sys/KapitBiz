@@ -11,7 +11,7 @@ import { photoUrl } from '../lib/api.js';
 import { placeLabel } from '../lib/format.js';
 import { openStatus, formatTime } from '../lib/hours.js';
 import { config } from '../config.js';
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { categoryLook } from './categories.js';
 import { skLine, skBox } from './layout.js';
@@ -66,7 +66,7 @@ function bizCard(b, { result = false } = {}) {
       ${result ? '' : badgeRow}
       <div class="biz-card__body">
         ${result ? badgeRow : ''}
-        ${b.category_name ? html`<p class="biz-card__cat">${b.category_name}</p>` : ''}
+        ${b.category_name ? html`<p class="biz-card__cat">${td(b.category_name)}</p>` : ''}
         <h3 class="biz-card__title"><a class="stretched-link" href="${bizHref(b)}">${b.name}</a></h3>
         ${b.short_description ? html`<p class="biz-card__desc">${b.short_description}</p>` : ''}
         <div class="biz-card__foot">${locLine(place)}${statusPill(b.hours)}</div>
@@ -101,7 +101,7 @@ export function rowCard(b) {
     <article class="row-card">
       <span class="squircle squircle--md ${look.tone}" aria-hidden="true">${icon(look.icon)}</span>
       <div class="row-card__body">
-        ${b.category_name ? html`<p class="row-card__cat">${b.category_name}</p>` : ''}
+        ${b.category_name ? html`<p class="row-card__cat">${td(b.category_name)}</p>` : ''}
         <h3 class="row-card__title"><a class="stretched-link" href="${bizHref(b)}">${b.name}</a></h3>
         ${b.short_description ? html`<p class="row-card__desc">${b.short_description}</p>` : ''}
         ${foot.length ? html`<div class="row-card__foot">${foot}</div>` : ''}

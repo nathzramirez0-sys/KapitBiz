@@ -2,7 +2,7 @@
 // short label for the category strip. The database only stores the name, slug and an emoji, so the
 // starting categories are mapped here by slug. New categories added in Admin get a safe fallback
 // (store icon, brand tone, full name) until they are added to this list.
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 
 const LOOKS = {
   'food-and-restaurants': { icon: 'utensils', tone: 'tone-food', key: 'food' },
@@ -26,12 +26,12 @@ const slugOf = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').
   .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 /**
- * categoryLook({ slug, name }) -> { icon, tone, short }
+ * categoryLook({ slug, name }) -> { icon, tone, short }   (the full name in the visitor's language: td(name))
  * Either field may be missing (some listing queries return only the category name).
  */
 export function categoryLook(cat = {}) {
   const slug = String(cat?.slug || '').trim().toLowerCase();
   const look = LOOKS[slug] || LOOKS[slugOf(cat?.name)];
   if (look) return { icon: look.icon, tone: look.tone, short: t(`categories.short.${look.key}`) };
-  return { icon: 'store', tone: 'tone-brand', short: String(cat?.name || '') };
+  return { icon: 'store', tone: 'tone-brand', short: String(td(cat?.name) || '') };
 }

@@ -15,7 +15,7 @@ Assume the GitHub repository is **public**: anyone can read the code, including 
 | Nobody can sign up | Supabase setting (README Step 3), checked by `npm run test:live` |
 | Photos: public read, admin-only upload/delete, 2 MB, images only | Storage bucket `business-photos` + storage policies |
 | No `<script>` injection through listing text | Everything is escaped in `public/assets/js/lib/html.js`; links allow only `http(s)` |
-| Browser can't load scripts, styles or fonts from other sites | Content-Security-Policy in `public/_headers` (and `functions/_lib/shared.js`) |
+| Browser can't load scripts, styles or fonts from other sites | Content-Security-Policy in `public/_headers` (and `functions/_lib/shared.js`). Pictures may also come from Supabase (photos) and `tile.openstreetmap.org` (the map on business pages) |
 | No inline styles (no `style="..."`, no `<style>`) | CSP `style-src 'self'` without `'unsafe-inline'`. Style with classes in the CSS files; JavaScript may still set `el.style...` |
 | A forgotten escape can't put HTML into the page | CSP Trusted Types (`require-trusted-types-for 'script'; trusted-types kapitbiz`). Chrome and Edge refuse plain strings in `innerHTML` and similar; the one allowed policy, in `public/assets/js/lib/trusted.js`, is used only by `mount()` / `append()` in `html.js` and for the JSON-LD in `seo.js`. Safari and Firefox rely on the escaping alone |
 | Other sites can't keep a handle on the site's window or load its files into their pages | `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`; only `/assets/img/*`, the favicons, `/apple-touch-icon.png` and `/manifest.webmanifest` are `cross-origin`, so link previews and home-screen icons still work |

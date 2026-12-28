@@ -39,13 +39,14 @@ const setCount = (el, text, { hidden = false } = {}) => {
  * options:
  *   signal  aborts the requests (a newer search or leaving the page)
  *   empty   what to show when nothing matches (default: a generic "No businesses found")
+ *   emptyTitle  the same in a few words, for screen readers
  *   count   an element the page keeps for "Showing 24 of 60 businesses" (aria-live). Without it,
  *           the count is drawn at the top of the container.
  *   keep    when the container already shows results, keep them (dimmed, aria-busy) until the
  *           new ones arrive, so the page does not jump when a filter changes
  *   card    the card for one listing, as html`` (default: resultCard)
  */
-export async function showResults(container, args, { signal, empty, count = null, keep = false, card = resultCard } = {}) {
+export async function showResults(container, args, { signal, empty, emptyTitle = t('directory.emptyTitle'), count = null, keep = false, card = resultCard } = {}) {
   const pageSize = config.site.pageSize;
   let offset = 0;
   let total = 0;
@@ -101,8 +102,8 @@ export async function showResults(container, args, { signal, empty, count = null
       offset += rows.length;
       status.replaceChildren();
       if (total === 0) {
-        setCount(countEl, t('directory.emptyTitle'), { hidden: true });
-        mount(status, empty || emptyState(t('directory.emptyTitle'), t('directory.emptyText')));
+        setCount(countEl, emptyTitle, { hidden: true });
+        mount(status, empty || emptyState(emptyTitle, t('directory.emptyText')));
         return;
       }
       setCount(countEl, countText(offset, total));

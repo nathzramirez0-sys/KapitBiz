@@ -141,6 +141,13 @@ select i.id, i.name, i.package_id, p.price_php, 'gcash', public.manila_today() -
   from ins i join public.packages p on p.id = i.package_id
  where p.price_php > 0;
 
+-- Three samples get a spot on the map (made-up places in those towns).
+update public.businesses b set latitude = v.lat, longitude = v.lng
+  from (values ('sample-pine-view-transient-baguio', 16.4196, 120.6280),
+               ('sample-tagaytay-bulalohan',         14.1153, 120.9621),
+               ('sample-cebu-lechon-house',          10.3302, 123.8990)) v(slug, lat, lng)
+ where b.slug = v.slug and b.is_sample;
+
 -- Quick check: should say 20 live sample listings.
 select count(*) as live_sample_listings
   from public.businesses where is_sample and public.is_live(status, starts_at, expires_at);

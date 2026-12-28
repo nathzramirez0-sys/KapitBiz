@@ -27,7 +27,7 @@ The menu: **Dashboard · Listings · + Add · Expiring · Payments · Locations 
 | **Web address** | Filled in automatically from the name, e.g. `/b/aling-nenas-carinderia-calamba`. Don't change it after you've shared the link. |
 | **Contact buttons** | Phone, Messenger (username or `m.me/…` link), WhatsApp, Facebook page, website, public email. Leave blank whatever they don't have; blank buttons are hidden. |
 | **Hours** | Tick open days and set times. "Copy Monday to all days" saves time. For a lunch break, add a second time range. For overnight, e.g. 6 PM–2 AM, just enter it; it works. |
-| **Map** | Optional latitude/longitude. Right-click the spot in Google Maps and click the numbers to copy them. Without them, "Map" searches the address. |
+| **Map** | Optional latitude/longitude. Right-click the spot in Google Maps and click the numbers to copy them. With them, the page shows a real map with a pin. Without them, it shows a simple drawing and "Map" searches the address. |
 | **Package & status** | Package, **Status** (Draft / Active / Hidden), **Start date**, **Expiry date**, and Featured if the package allows it |
 | **Owner (private)** | Owner's name, phone, Messenger, email, notes, **consent** tick and date. **Never shown on the website.** |
 

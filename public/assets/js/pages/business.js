@@ -6,7 +6,7 @@
 import { html, mount, safeUrl } from '../lib/html.js';
 import { rpc, photoUrl } from '../lib/api.js';
 import { setPage, absoluteUrl } from '../lib/seo.js';
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 import { telHref, whatsappHref, messengerHref, mailHref, mapHref } from '../lib/format.js';
 import { DAYS, rangesFor, formatRanges, hasHours, manilaNow } from '../lib/hours.js';
 import { businessTitle, businessDescription, businessJsonLd, areaName } from '../lib/business-seo.js';
@@ -14,6 +14,7 @@ import { breadcrumb, errorState, emptyState, setChrome, skeleton, skLine, skBox,
 import { statusPill, rowCard, directoryRowCard } from '../components/card.js';
 import { categoryLook } from '../components/categories.js';
 import { openPhotos, canOpenPhotos } from '../components/photo-viewer.js';
+import { mapBox, startMap } from '../components/map.js';
 import { config } from '../config.js';
 import { icon } from '../components/icons.js';
 
@@ -215,13 +216,13 @@ export function drawBusiness(main, b, { signal, preview = false }) {
           { label: t('nav.home'), href: '/' },
           { label: area, href: `/${areaSlug}` },
           { label: b.location.name, href: `/${areaSlug}/${b.location.slug}` },
-          { label: b.category.name, href: `/${areaSlug}/${b.location.slug}/${b.category.slug}` },
+          { label: td(b.category.name), href: `/${areaSlug}/${b.location.slug}/${b.category.slug}` },
           { label: b.name },
         ])}
         <div class="biz-hero__grid">
           <div class="biz-id">
             <div class="biz-id__badges">
-              <span class="badge badge--category">${icon(look.icon)}${b.category.name}</span>
+              <span class="badge badge--category">${icon(look.icon)}${td(b.category.name)}</span>
               ${b.is_featured ? html`<span class="badge badge--featured">${icon('sparkles')}${t('common.featured')}</span>` : ''}
               ${b.is_sample ? html`<span class="badge badge--glass">${icon('info')}${t('common.sample')}</span>` : ''}
             </div>
@@ -243,7 +244,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
               <p class="sr-only" role="status" id="share-status"></p>
             </div>
           </div>
-          ${photos.length ? gallery(photos) : noPhotoCover(look, b.category.name)}
+          ${photos.length ? gallery(photos) : noPhotoCover(look, td(b.category.name))}
         </div>
       </div>
     </section>
@@ -265,7 +266,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
             ${hasAddress ? html`<section class="panel" id="address" aria-labelledby="addr-title">
               ${panelHead('addr-title', 'map-pin', t('business.addressTitle'))}
               <div class="addr">
-                <div class="map-art" aria-hidden="true"><span class="map-art__pin">${icon('map-pin')}</span></div>
+                ${mapBox(b)}
                 <div class="addr__info">
                   <address class="addr__lines">
                     ${b.address ? html`<strong>${b.address}</strong><span>${place}</span>` : html`<strong>${place}</strong>`}
@@ -330,6 +331,8 @@ export function drawBusiness(main, b, { signal, preview = false }) {
   main.querySelector('.gallery')?.addEventListener('focusin', (e) => {
     e.target.closest('.gallery-item')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
+
+  startMap(main.querySelector('#biz-map'), b, { signal });
 
   loadRelated(b, signal).catch((err) => { if (!signal.aborted) console.error(err); });
 }

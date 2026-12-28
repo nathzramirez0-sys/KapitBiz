@@ -3,7 +3,7 @@ import { config, isConfigured } from './config.js';
 import { html, mount } from './lib/html.js';
 import { route, start } from './lib/router.js';
 import { isDemo } from './lib/api.js';
-import { t } from './i18n/index.js';
+import { t, lang, loadLanguage, chooseLanguage } from './i18n/index.js';
 import { header, footer, markActiveNav, setChrome } from './components/layout.js';
 import { homePage } from './pages/home.js';
 import { directoryPage } from './pages/directory.js';
@@ -15,25 +15,6 @@ import { notFoundPage } from './pages/notfound.js';
 // Brand colors from config.js -> CSS variables
 const cssVar = (k) => `--${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
 for (const [k, v] of Object.entries(config.colors)) document.documentElement.style.setProperty(cssVar(k), v);
-document.documentElement.lang = config.site.language === 'fil' ? 'fil' : 'en';
-
-mount(document.getElementById('site-header'), header());
-mount(document.getElementById('site-footer'), footer());
-
-// Motion (lib/motion.js: page cross-fades, compact header, nav indicators, reveal on scroll) is
-// optional: it loads on its own, so if it fails to load or to start, the site still works.
-// Until it is in, pages change without a transition. It needs the header and tab bar (above).
-let motion = null;
-import('./lib/motion.js').then((m) => {
-  motion = m;
-  m.initMotion();
-}).catch((err) => console.error(err));
-
-if (!isConfigured()) {
-  const bar = document.getElementById('setup-banner');
-  mount(bar, html`<p>${isDemo ? t('common.demoMode') : t('common.notConfigured')}</p>`);
-  bar.hidden = false;
-}
 
 // Each route sets its page chrome first (see setChrome in components/layout.js):
 // the phone tab bar everywhere, except business pages, where the Call/Message dock replaces it;
@@ -61,15 +42,45 @@ route('/:area', page(placePage));
 route('/:area/:city', page(placePage));
 route('/:area/:city/:category', page(placePage));
 
-start((path) => {
-  markActiveNav(path);
-  // Move focus to the new page heading for screen-reader and keyboard users.
-  const h1 = document.querySelector('#main h1');
-  if (h1 && document.activeElement && document.activeElement !== document.body && !document.activeElement.closest('#main')) {
-    h1.setAttribute('tabindex', '-1');
-    h1.focus({ preventScroll: true });
+let motion = null;
+
+async function boot() {
+  // The visitor's language first (nothing to load for English), then the page
+  await loadLanguage();
+  document.documentElement.lang = lang;
+
+  mount(document.getElementById('site-header'), header());
+  mount(document.getElementById('site-footer'), footer());
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-lang]');
+    if (btn && btn.dataset.lang !== lang) chooseLanguage(btn.dataset.lang);
+  });
+
+  // Motion (lib/motion.js: page cross-fades, compact header, nav indicators, reveal on scroll) is
+  // optional: it loads on its own, so if it fails to load or to start, the site still works.
+  // Until it is in, pages change without a transition. It needs the header and tab bar (above).
+  import('./lib/motion.js').then((m) => {
+    motion = m;
+    m.initMotion();
+  }).catch((err) => console.error(err));
+
+  if (!isConfigured()) {
+    const bar = document.getElementById('setup-banner');
+    mount(bar, html`<p>${isDemo ? t('common.demoMode') : t('common.notConfigured')}</p>`);
+    bar.hidden = false;
   }
-}, {
-  // in-app page changes cross-fade (View Transitions, when motion is allowed)
-  swap: (update, animate) => (motion ? motion.pageSwap(update, animate) : update(false)),
-});
+
+  start((path) => {
+    markActiveNav(path);
+    // Move focus to the new page heading for screen-reader and keyboard users.
+    const h1 = document.querySelector('#main h1');
+    if (h1 && document.activeElement && document.activeElement !== document.body && !document.activeElement.closest('#main')) {
+      h1.setAttribute('tabindex', '-1');
+      h1.focus({ preventScroll: true });
+    }
+  }, {
+    // in-app page changes cross-fade (View Transitions, when motion is allowed)
+    swap: (update, animate) => (motion ? motion.pageSwap(update, animate) : update(false)),
+  });
+}
+boot();

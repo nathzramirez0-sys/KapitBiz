@@ -2,9 +2,9 @@
 // Every page opens with the same light page header (eyebrow + h1 + lead). Plans and prices
 // come only from the packages table; nothing here invents a price, plan or claim.
 import { html, raw, mount } from '../lib/html.js';
-import { getPackages } from '../lib/api.js';
+import { getPackages, rpc } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
-import { t, tHtml, format } from '../i18n/index.js';
+import { t, td, tHtml, format, lang } from '../i18n/index.js';
 import { peso, telHref, mailHref, messengerHref, whatsappHref } from '../lib/format.js';
 import { config, contactIsSample } from '../config.js';
 import { errorState, emptyState, skeleton, skLine, skBox, times } from '../components/layout.js';
@@ -36,8 +36,8 @@ const checkList = (items, cls = '') => html`<ul class="list-reset info-checks${c
 </ul>`;
 
 /** "Own a business? / Still have a question?" note at the end of a page. */
-const endNote = ({ iconName, tone = 'tone-brand', title, text, href, link }) => html`
-  <div class="panel owner info-end">
+const endNote = ({ iconName, tone = 'tone-brand', title, text, href, link, cls = '' }) => html`
+  <div class="panel owner info-end${cls ? ` ${cls}` : ''}">
     <span class="squircle squircle--md ${tone}" aria-hidden="true">${icon(iconName)}</span>
     <p class="owner__text"><strong>${title}</strong>${text}</p>
     <a class="link-arrow" href="${href}">${link}${icon('arrow-right')}</a>
@@ -58,19 +58,19 @@ function planCard(p) {
   const featured = isFeaturedPlan(p);
   const photos = Number(p.photo_limit) || 0;
   const features = [
-    ...(Array.isArray(p.features) ? p.features : []),
+    ...(Array.isArray(p.features) ? p.features.map(td) : []),
     photos > 0 && (photos === 1 ? t('packages.photo') : t('packages.photos', { count: photos })),
   ].filter(Boolean);
   return html`<li class="plan${p.is_highlighted ? ' plan--highlight' : ''}">
     <div class="plan__top">
       <span class="squircle squircle--sm ${featured ? 'plan__icon--featured' : 'tone-brand'}" aria-hidden="true">${icon(featured ? 'sparkles' : price ? 'package' : 'store')}</span>
-      <h2 class="plan__name">${p.name}</h2>
+      <h2 class="plan__name">${td(p.name)}</h2>
       ${p.is_highlighted ? html`<span class="plan__flag">${icon('badge-check')}${t('packages.highlight')}</span>` : ''}
     </div>
-    <p class="plan__price"><span class="plan__amount">${peso(price)}</span>${p.period_label ? html` <span class="plan__period">${p.period_label}</span>` : ''}</p>
-    ${p.description ? html`<p class="plan__desc">${p.description}</p>` : ''}
+    <p class="plan__price"><span class="plan__amount">${peso(price)}</span>${p.period_label ? html` <span class="plan__period">${td(p.period_label)}</span>` : ''}</p>
+    ${p.description ? html`<p class="plan__desc">${td(p.description)}</p>` : ''}
     ${checkList(features, 'plan__features')}
-    <a class="btn btn--lg btn--block plan__cta${p.is_highlighted ? ' btn--primary' : ''}" href="/contact?package=${encodeURIComponent(p.code)}">${t('packages.cta')}<span class="sr-only"> ${t('packages.ctaContext', { name: p.name })}</span>${icon('arrow-right')}</a>
+    <a class="btn btn--lg btn--block plan__cta${p.is_highlighted ? ' btn--primary' : ''}" href="/contact?package=${encodeURIComponent(p.code)}">${t('packages.cta')}<span class="sr-only"> ${t('packages.ctaContext', { name: td(p.name) })}</span>${icon('arrow-right')}</a>
   </li>`;
 }
 
@@ -85,11 +85,25 @@ const planSkeleton = () => html`<li class="plan">
 </li>`;
 const PLAN_PLACEHOLDERS = 2;
 
+/** The live page behind "See an example page": the first listing with photos, else the first one
+ *  (featured listings come first). null: nothing is listed yet, or it did not come in 2 seconds:
+ *  the prices do not wait for it any longer. */
+async function exampleListing(signal) {
+  try {
+    const rows = await Promise.race([
+      rpc('search_businesses', { p_limit: 12 }, { signal }),
+      new Promise((ok) => { setTimeout(ok, 2000, []); }),
+    ]);
+    return rows.find((b) => b.thumb_path) || rows[0] || null;
+  } catch { return null; }
+}
+
 async function loadPlans(box, signal) {
   mount(box, skeleton(html`<ul class="list-reset plans">${times(PLAN_PLACEHOLDERS, planSkeleton)}</ul>
+    <div class="panel owner info-end info-example">${skBox('squircle squircle--md')}<div class="owner__text">${skLine('', 60)}${skLine('', 80)}</div>${skLine('link-arrow', 50)}</div>
     <p class="info-note sk-col">${skLine('', 80)}${skLine('sk-phone', 40)}</p>`));
   try {
-    const pkgs = await getPackages();
+    const [pkgs, example] = await Promise.all([getPackages(), exampleListing(signal)]);
     if (signal.aborted) return;
     if (!pkgs.length) {
       mount(box, emptyState(t('packages.emptyTitle'), t('packages.empty'),
@@ -97,7 +111,9 @@ async function loadPlans(box, signal) {
       return;
     }
     mount(box, html`<ul class="list-reset plans">${pkgs.map(planCard)}</ul>
-      <p class="info-note">${icon('info')}<span>${t('packages.note', { methods: config.contact.paymentMethods })}</span></p>`);
+      ${example ? endNote({ iconName: 'store', cls: 'info-example', title: t('packages.exampleTitle'), text: t('packages.exampleText'),
+        href: `/b/${encodeURIComponent(example.slug)}`, link: t('packages.exampleLink') }) : ''}
+      <p class="info-note">${icon('info')}<span>${t('packages.note', { methods: td(config.contact.paymentMethods) })}</span></p>`);
   } catch (err) {
     if (signal.aborted) return;
     console.error(err);
@@ -143,7 +159,7 @@ export async function contactPage({ query, signal } = {}) {
       <section class="panel info-reach" aria-labelledby="reach">
         ${panelHead('reach', 'message-circle', t('contact.reachTitle'))}
         <p class="info-chosen" id="chosen" hidden></p>
-        ${c.responseHours ? html`<p class="info-reach__hours">${icon('clock')}<span>${t('contact.reachText', { hours: c.responseHours })}</span></p>` : ''}
+        ${c.responseHours ? html`<p class="info-reach__hours">${icon('clock')}<span>${t('contact.reachText', { hours: td(c.responseHours) })}</span></p>` : ''}
         ${buttons.length ? html`<ul class="list-reset info-reach__btns">${buttons}</ul>` : ''}
       </section>
 
@@ -154,7 +170,7 @@ export async function contactPage({ query, signal } = {}) {
             <span class="info-step__n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
             <div class="info-step__body">
               <h3 class="info-step__title">${s.title}</h3>
-              <p class="info-step__text">${format(s.text, { methods: c.paymentMethods })}</p>
+              <p class="info-step__text">${format(s.text, { methods: td(c.paymentMethods) })}</p>
             </div>
           </li>`)}</ol>
         <p class="info-links">
@@ -177,7 +193,7 @@ export async function contactPage({ query, signal } = {}) {
     const pkg = (await getPackages()).find((p) => p.code === code);
     const box = main().querySelector('#chosen');
     if (signal?.aborted || !pkg || !box) return;
-    mount(box, html`${icon('package')}<span>${t('contact.chosen', { name: pkg.name })}</span>`);
+    mount(box, html`${icon('package')}<span>${t('contact.chosen', { name: td(pkg.name) })}</span>`);
     box.hidden = false;
   } catch { /* optional hint only */ }
 }
@@ -186,12 +202,12 @@ export async function contactPage({ query, signal } = {}) {
 // About, Terms, Privacy (long text from the language file)
 // ---------------------------------------------------------------------------
 
-function richPage(key, path, extra = '', { vars = {}, notice = '' } = {}) {
+function richPage(key, path, extra = '', { vars = {}, notice = '', textLang = lang } = {}) {
   setPage({ title: t(`pages.${key}.title`), description: t(`pages.${key}.description`), path });
   mount(main(), html`
     ${pageHead({ eyebrow: t(`pages.${key}.eyebrow`), title: t(`pages.${key}.title`), lead: t(`pages.${key}.lead`), narrow: true })}
     <div class="container page narrow info-body">
-      <div class="info-doc prose">${notice}${raw(tHtml(`pages.${key}.html`, vars))}</div>
+      <div class="info-doc prose"${textLang === lang ? '' : html` lang="${textLang}"`}>${notice}${raw(tHtml(`pages.${key}.html`, vars))}</div>
       ${extra}
     </div>`);
 }
@@ -208,7 +224,9 @@ const legalVars = () => {
 };
 const legalPage = (key, path) => richPage(key, path, '', {
   vars: legalVars(),
-  notice: contactIsSample() ? html`<p class="notice">${raw(tHtml('pages.legalDraft'))}</p>` : '',
+  notice: html`${t('pages.englishOnly') ? html`<p class="notice" lang="${lang}">${raw(tHtml('pages.englishOnly'))}</p>` : ''}
+    ${contactIsSample() ? html`<p class="notice" lang="${lang}">${raw(tHtml('pages.legalDraft'))}</p>` : ''}`,
+  textLang: 'en',   // for now the same English text in every language
 });
 export const termsPage = () => legalPage('terms', '/terms');
 export const privacyPage = () => legalPage('privacy', '/privacy');

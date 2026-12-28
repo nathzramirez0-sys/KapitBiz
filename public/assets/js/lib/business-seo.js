@@ -4,7 +4,7 @@
  * for Facebook/Messenger link previews (functions/b/[slug].js).
  */
 import { config } from '../config.js';
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 import { truncate } from './format.js';
 import { DAYS, rangesFor } from './hours.js';
 
@@ -20,7 +20,7 @@ export function businessTitle(b) {
 export function businessDescription(b) {
   const base = b.short_description || b.description || '';
   const where = [b.location?.name, areaName(b)].filter(Boolean).join(', ');
-  const text = `${b.name} — ${b.category?.name || ''} in ${where}. ${base}`.replace(/\s+/g, ' ').trim();
+  const text = t('business.summary', { name: b.name, category: td(b.category?.name) || '', place: where, text: base }).replace(/\s+/g, ' ').trim();
   return truncate(text, 160);
 }
 

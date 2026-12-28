@@ -61,6 +61,15 @@ export const config = {
     pageSize: 24,            // listings per "Load more"
   },
 
+  // The map on business pages (components/map.js): free pictures from OpenStreetMap, no account or
+  // key. Its rules: keep the credit visible, and it may stop serving a busy site; then use another
+  // provider here, and allow its address in img-src in public/_headers and functions/_lib/shared.js.
+  map: {
+    tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    credit: '© OpenStreetMap contributors',
+    creditUrl: 'https://www.openstreetmap.org/copyright',
+  },
+
   supabase: {
     // PLACEHOLDER: Supabase > Project Settings > Data API (or API Keys).
     url: 'https://fjxyrpjbwdxhljqomacm.supabase.co',

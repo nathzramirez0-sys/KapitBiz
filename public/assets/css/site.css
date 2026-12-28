@@ -649,7 +649,7 @@ table { border-collapse: separate; border-spacing: 0; }
 .status--glass { color: var(--on-dark); background: rgba(8, 12, 23, .72); border-color: var(--line-dark-2); }
 .status--glass.status--open { color: #C9F7DA; }
 .status--glass.status--open::before { background: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .18), 0 0 10px rgba(74, 222, 128, .8); }
-.status--lg { height: 32px; padding: 0 12px 0 11px; font-size: var(--fs-13); }
+.status--lg { flex-wrap: wrap; row-gap: 0; height: auto; min-height: 32px; padding: 5px 12px 5px 11px; font-size: var(--fs-13); }   /* a long detail goes to a second line */
 .status__sep { opacity: .5; }
 .status__sub { font-weight: 500; opacity: .85; }
 
@@ -804,6 +804,39 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 .header__cta { margin-left: auto; padding: 0 14px; font-size: var(--fs-13); transform-origin: right center; }
 .header__cta .i { display: none; }
 
+/* Language button: names the other language. Not on the smallest phones (the footer has it too) */
+.header__lang {
+  --icon: 17px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-md);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--on-dark-2);
+  background: none;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.header__lang:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.header__lang + .header__cta { margin-left: 0; }
+@media (max-width: 959px) {
+  .header__inner { gap: 6px; }
+  .header__lang .i { display: none; }
+}
+@media (max-width: 349px) {
+  .header__lang { display: none; }
+  .header__lang + .header__cta { margin-left: auto; }
+}
+
 /* Frosted glass only where it is cheap: desktop (phones get the near-opaque --chrome) */
 @media (min-width: 960px) {
   .header {
@@ -815,6 +848,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .nav { display: flex; align-items: center; gap: 2px; margin-left: 28px; }
   .header__cta { padding: 0 18px; font-size: var(--fs-15); }
   .header__cta .i { display: inline-block; }
+  .header__lang { padding: 0 12px; }
 }
 
 /* Compact look once the page is scrolled (.is-compact, set by lib/motion.js from a top sentinel).
@@ -2187,6 +2221,21 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 .footer__bottom a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--on-dark-2); }
 .footer__bottom a:hover { color: #fff; }
+/* Language switch: every language, the current one filled */
+.lang { display: inline-flex; align-items: center; gap: 4px; }
+.lang > .i { margin-right: 4px; color: var(--teal-300); }
+.lang__btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  font-size: var(--fs-14);
+  color: var(--on-dark-2);
+  background: none;
+  cursor: pointer;
+}
+.lang__btn:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.lang__btn[aria-pressed="true"] { font-weight: 600; color: #fff; background: rgba(47, 193, 192, .14); cursor: default; }
 .footer__mark {
   margin-top: var(--s-2);
   overflow: hidden;
@@ -2626,6 +2675,67 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   background: linear-gradient(180deg, var(--teal-500), var(--teal-700));
   box-shadow: 0 0 0 6px rgba(20, 163, 168, .18), 0 0 0 14px rgba(20, 163, 168, .08), 0 10px 24px -8px rgba(11, 107, 116, .9);
 }
+/* Listings with an exact spot: real map pictures over the drawing (components/map.js) */
+.map-art--spot { height: 208px; }
+.map-art--spot.is-on::after { content: none; }
+.map-art__layer { position: absolute; left: 50%; top: 50%; }
+.map-art__layer img { position: absolute; width: 256px; max-width: none; height: 256px; }
+/* A drop-shaped pin whose tip is on the spot, so the spot itself stays visible */
+.map-art--spot .map-art__pin {
+  --icon: 18px;
+  top: calc(50% - 25px);
+  width: 34px;
+  height: 34px;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  box-shadow: 0 1px 2px rgba(8, 12, 23, .35), 0 8px 18px -4px rgba(8, 12, 23, .45);
+  pointer-events: none;
+}
+.map-art--spot .map-art__pin .i { transform: rotate(45deg); }
+.map-art__zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(8, 12, 23, .3), 0 6px 16px -6px rgba(8, 12, 23, .4);
+}
+.map-art__zoom[hidden],
+.map-art__credit[hidden] { display: none; }
+.map-art__zoom button {
+  --icon: 18px;
+  --icon-stroke: 2.25;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  color: var(--text);
+  background: none;
+  cursor: pointer;
+}
+.map-art__zoom button + button { border-top: 1px solid var(--line); }
+.map-art__zoom button:hover { background: var(--teal-50); color: var(--teal-800); }
+.map-art__zoom button:focus-visible { outline-offset: -3px; }
+.map-art__zoom button[aria-disabled="true"] { color: var(--text-3); background: none; opacity: .5; cursor: default; }
+.map-art__credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 3px 8px;
+  border-top-left-radius: var(--r-sm);
+  font-size: var(--fs-11);
+  line-height: 1.4;
+  color: var(--text-2);
+  background: rgba(255, 255, 255, .88);
+}
+.map-art__credit:hover { color: var(--teal-800); text-decoration: underline; }
+
 @media (min-width: 640px) {
   .addr { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: var(--s-6); }
 }
@@ -3250,18 +3360,47 @@ select.input {
   font-weight: 600;
   color: var(--text);
 }
+/* "Open now" switch: outlined when off, filled when on */
+.dir-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.dir-open::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--text-3);
+  border-radius: 50%;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.dir-open:hover { border-color: var(--teal-300); background: var(--teal-50); }
+.dir-open[aria-pressed="true"] { color: #fff; border-color: var(--teal-700); background: var(--teal-700); }
+.dir-open[aria-pressed="true"]::before { border-color: #fff; background: #fff; }
+.dir-open[aria-pressed="true"]:hover { background: var(--teal-800); }
 .dir-sort { display: flex; flex: none; align-items: center; gap: var(--s-2); }
 .dir-sort__label { font-size: var(--fs-14); font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .dir-sort__select { width: auto; min-height: 44px; padding-block: 8px; }
-/* Phones: the filter chips get the first line (so Tab still goes from top to bottom), the count and
-   the sort share the next one; with large text the sort drops below the count. The sort's label is
-   still read out. */
+/* Phones: the filter chips get the first line (so Tab still goes from top to bottom), then the count,
+   then "Open now" and the sort side by side. The sort's label is still read out. */
 @media (max-width: 767px) {
   .dir-results { padding-top: var(--s-3); }
   .dir-bar { gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3); }
   .dir-bar__main { display: contents; }
   .dir-active { order: -1; flex: 1 0 100%; }
-  .dir-count { flex: 1 1 9em; min-width: 0; min-height: 0; font-size: var(--fs-14); line-height: 1.35; }
+  .dir-count { flex: 1 0 100%; min-width: 0; min-height: 0; font-size: var(--fs-14); line-height: 1.35; }
   .dir-sort { gap: 0; }
   .dir-sort__label { width: 0; overflow: hidden; font-size: 0; }
   select.dir-sort__select { padding-inline: 12px 34px; background-position: right 11px center; }

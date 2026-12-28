@@ -4,7 +4,7 @@
 import { html, mount } from '../lib/html.js';
 import { rpc, getCategories, photoUrl } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 import { navigate } from '../lib/router.js';
 import { placeLabel } from '../lib/format.js';
 import { config } from '../config.js';
@@ -70,7 +70,7 @@ function heroPreview(list) {
           ${statusPill(first.hours, { glass: true })}
         </div>
         <div class="pv__body">
-          ${first.category_name ? html`<span class="pv__cat">${first.category_name}</span>` : ''}
+          ${first.category_name ? html`<span class="pv__cat">${td(first.category_name)}</span>` : ''}
           <strong class="pv__name">${first.name}</strong>
           ${place ? html`<span class="pv__loc">${icon('map-pin')}${place}</span>` : ''}
         </div>
@@ -277,7 +277,7 @@ export async function homePage({ signal }) {
     const looks = cats.map((c) => ({ c, look: categoryLook(c) }));
     mount($('#home-categories'), html`<div class="cat-panel"><ul class="list-reset cat-grid">
       ${looks.map(({ c, look }) => html`<li><a class="cat" href="${catHref(c)}">
-        <span class="squircle ${look.tone}" aria-hidden="true">${icon(look.icon)}</span><span class="cat__label">${c.name}</span></a></li>`)}
+        <span class="squircle ${look.tone}" aria-hidden="true">${icon(look.icon)}</span><span class="cat__label">${td(c.name)}</span></a></li>`)}
     </ul></div>`);
   });
 

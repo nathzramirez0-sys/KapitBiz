@@ -7,7 +7,7 @@
 import { html, mount } from '../lib/html.js';
 import { rpc } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
-import { t } from '../i18n/index.js';
+import { t, td } from '../i18n/index.js';
 import { showResults, resultsPlaceholder } from '../components/results.js';
 import { breadcrumb, emptyState, errorState, skeleton, skLine, skBox, times, speakLater } from '../components/layout.js';
 import { categoryLook } from '../components/categories.js';
@@ -102,8 +102,8 @@ export async function placePage({ params, signal }) {
 
   let title; let description; let lead;
   if (cat && loc) {
-    title = t('place.titleCategoryCity', { category: cat.name, city: loc.name, area: areaName });
-    description = t('place.descCategoryCity', { category: cat.name, city: loc.name, area: areaName });
+    title = t('place.titleCategoryCity', { category: td(cat.name), city: loc.name, area: areaName });
+    description = t('place.descCategoryCity', { category: td(cat.name), city: loc.name, area: areaName });
     lead = t('place.leadCategory');
   } else if (loc) {
     title = t('place.titleCity', { city: loc.name, area: areaName });
@@ -123,14 +123,14 @@ export async function placePage({ params, signal }) {
 
   const crumbs = [{ label: t('nav.home'), href: '/' }, { label: areaName, href: areaHref }];
   if (loc) crumbs.push({ label: loc.name, href: cityHref });
-  if (cat) crumbs.push({ label: cat.name });
+  if (cat) crumbs.push({ label: td(cat.name) });
 
   // Empty: say so, invite owners, and offer the next place up (city -> area -> directory)
   const parent = cat ? { href: cityHref, label: t('place.emptyBack', { place: loc.name }) }
     : loc ? { href: areaHref, label: t('place.emptyBack', { place: areaName }) }
       : { href: '/directory', label: t('place.emptyDirectory') };
   const empty = emptyState(t('place.emptyTitle'),
-    cat ? t('place.emptyTextCategory', { category: cat.name, place: placeName }) : t('place.emptyText'),
+    cat ? t('place.emptyTextCategory', { category: td(cat.name), place: placeName }) : t('place.emptyText'),
     html`<p>${t('place.emptyOwner')}</p>
       <p class="place-empty__actions">
         <a class="btn btn--dark" href="/contact">${t('nav.listYourBusiness')}${icon('arrow-right')}</a>
@@ -197,7 +197,7 @@ export async function placePage({ params, signal }) {
       mount(browse, chipGroup('place-cats', 'layout-grid', t('place.categoriesTitle'), [
         chip({ href: cityHref, label: t('place.allCategories'), count: sum(cats), current: !cat,
           look: { icon: 'layout-grid', tone: 'tone-brand' } }),
-        ...cats.map((c) => chip({ href: `${cityHref}/${enc(c.slug)}`, label: c.name, count: countOf(c),
+        ...cats.map((c) => chip({ href: `${cityHref}/${enc(c.slug)}`, label: td(c.name), count: countOf(c),
           current: c.slug === cat?.slug, look: categoryLook(c) })),
       ]));
     } else {
@@ -205,7 +205,7 @@ export async function placePage({ params, signal }) {
       if (signal.aborted) return;
       const cities = data?.cities || [];
       const cats = data?.categories || [];
-      const top = cats.slice(0, 4).map((c) => c.name).join(', ');
+      const top = cats.slice(0, 4).map((c) => td(c.name)).join(', ');
       if (top) description = t('place.descArea', { area: areaName, categories: top });
       if (!cities.length && !cats.length) return;
       const filterKey = isProvince ? 'province' : 'region';
@@ -216,7 +216,7 @@ export async function placePage({ params, signal }) {
         ]) : ''}
         ${cats.length ? chipGroup('place-cats', 'layout-grid', t('place.categoriesTitle'),
           cats.map((c) => chip({ href: `/directory?${filterKey}=${enc(areaSlug)}&category=${enc(c.slug)}`,
-            label: c.name, count: countOf(c), look: categoryLook(c) }))) : ''}`);
+            label: td(c.name), count: countOf(c), look: categoryLook(c) }))) : ''}`);
     }
     browse.hidden = false;
   })().catch((err) => { if (!signal.aborted) console.error(err); });

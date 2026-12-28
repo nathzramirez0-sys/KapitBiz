@@ -46,6 +46,7 @@ KapitBiz/
 │   └── assets/
 │       ├── js/config.js         ← ★ YOUR SETTINGS: brand, colors, contact details, Supabase keys
 │       ├── js/i18n/en.js        ← ★ ALL WEBSITE TEXT (About, FAQ, Terms, Privacy too)
+│       ├── js/i18n/fil.js       ← ★ the same text in Filipino
 │       ├── js/pages/…           ← public pages (home, directory, business, …)
 │       ├── js/admin/…           ← admin dashboard code
 │       ├── css/…                ← styles
@@ -55,8 +56,8 @@ KapitBiz/
 │                                  link previews for business pages on Facebook/Messenger
 ├── supabase/
 │   ├── migrations/001_schema.sql   ← ★ the database: tables, security rules, search
-│   ├── migrations/004_cards_show_hours.sql ← update for databases set up before it (see Step 2)
 │   ├── migrations/005_remove_free_package.sql ← update for databases set up before it (see Step 2)
+│   ├── migrations/006_open_now_filter.sql ← update for databases set up before it (see Step 2)
 │   ├── seed/002_locations.sql      ← all 1,642 cities/municipalities (PSGC)
 │   ├── seed/003_sample_data.sql    ← 20 SAMPLE businesses (delete before launch)
 │   ├── seed/delete_sample_data.sql
@@ -122,9 +123,9 @@ For each file:
 | 2 | `supabase/seed/002_locations.sql` | All regions, provinces and cities/municipalities (about 550 KB; it takes a few seconds) |
 | 3 | `supabase/seed/003_sample_data.sql` | 20 SAMPLE businesses so the site doesn't look empty while you test. Should end by showing `20`. |
 
-> **Set up your database before `004_cards_show_hours.sql` existed?** Paste and run `supabase/migrations/004_cards_show_hours.sql` once, the same way. It lets listing cards show "Open now" / "Closed now". New installs don't need it: file 1 already includes it.
->
 > **Set up your database before `005_remove_free_package.sql` existed?** Run it once the same way. It removes the Free package. New installs don't need it.
+>
+> **Set up your database before `006_open_now_filter.sql` existed?** Run it once the same way. It powers the **Open now** button in the Directory (and the "Open now" / "Closed now" labels on listing cards). New installs don't need it: file 1 already includes it.
 
 > If file 2 is too big to paste, skip it for now. After Step 5, import `data/psgc/locations.csv` in **Admin → Locations → Re-import from CSV**, then run file 3.
 
@@ -288,7 +289,7 @@ Go through **[docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md)**: contact det
 | `npm run test:live` | Security checks against your live Supabase project |
 | `npm run import:psgc` | Rebuild the location files from the PSGC |
 
-**Changing text:** all public website text is in `public/assets/js/i18n/en.js`. To add Filipino, copy it to `fil.js`, translate the values, register it in `i18n/index.js`, and set `language: 'fil'` in `config.js`. The admin dashboard is English-only, since only you use it.
+**Changing text:** all public website text is in `public/assets/js/i18n/en.js`. The Filipino version is `fil.js` next to it: change both together (`npm test` tells you if one is missing something). Visitors switch with the FIL / EN button; `language` in `config.js` is what they see first. Terms and Privacy are in English in both. The admin dashboard is English-only, since only you use it.
 
 ## How the security works
 
@@ -316,4 +317,4 @@ alter table public.products enable row level security;
 -- copying the business_photos policies in 001_schema.sql.
 ```
 
-The same pattern works for promos, inquiries and click events. Businesses already have optional `latitude`/`longitude` for a future map or "near me" search. Front-end code is split into `lib/`, `components/` and `pages/`, so a new tool can be a new page module.
+The same pattern works for promos, inquiries and click events. Businesses already have optional `latitude`/`longitude` (the map on their page), which a "near me" search could use too. Front-end code is split into `lib/`, `components/` and `pages/`, so a new tool can be a new page module.

@@ -4,6 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalDb, asRole, read } from './support/local-db.mjs';
+import { DAYS, openStatus } from '../public/assets/js/lib/hours.js';
+import fil from '../public/assets/js/i18n/fil.js';
 
 const db = await createLocalDb({ adminEmail: 'admin@example.test' });
 
@@ -80,16 +82,16 @@ test('featured scope controls ordering', async () => {
   assert.equal(davaoProv.rows[0].is_featured, false);
 });
 
-test('listing cards get opening hours; update 004 is repeatable and changes no permissions', async () => {
+test('listing cards get opening hours; update 006 is repeatable and changes no permissions', async () => {
   const fnInfo = async () => (await db.query(`select p.proname, pg_get_functiondef(p.oid) def, p.proacl::text acl
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'public' and p.proname in ('search_businesses', 'featured_businesses') order by 1`)).rows;
+     where n.nspname = 'public' and p.proname in ('is_open_at', 'search_businesses', 'featured_businesses') order by 1`)).rows;
   const before = await fnInfo();
   for (let i = 0; i < 2; i++) {
-    const res = await db.exec(read('supabase/migrations/004_cards_show_hours.sql'));
-    assert.equal(res.at(-1).rows[0].cards_can_show_hours, true);
+    const res = await db.exec(read('supabase/migrations/006_open_now_filter.sql'));
+    assert.deepEqual(res.at(-1).rows, [{ cards_can_show_hours: true, open_now_works: true }]);
   }
-  assert.deepEqual(await fnInfo(), before, '004 must define the functions exactly like 001, with the same grants');
+  assert.deepEqual(await fnInfo(), before, '006 must define the functions exactly like 001, with the same grants');
 
   const out = await asRole(db, 'anon', null, async (tx) => ({
     search: (await tx.query(`select hours from public.search_businesses(p_limit => 60)`)).rows,
@@ -99,6 +101,50 @@ test('listing cards get opening hours; update 004 is repeatable and changes no p
   assert.ok(out.search.every((r) => r.hours && Array.isArray(r.hours.mon)), 'every sample card has hours');
   assert.ok(out.featured.length > 0);
   assert.ok(out.featured.every((b) => b.hours && b.category_slug), 'featured cards have hours and category_slug');
+});
+
+test('"Open now" in the database follows the same rules as the badge on the site', async () => {
+  const day = (r) => Object.fromEntries(DAYS.map((d) => [d, r]));
+  const cases = [
+    day([['08:00', '17:00']]), day([['08:00', '12:00'], ['13:00', '17:00']]), day([['17:00', '02:00']]), day([['00:00', '24:00']]),
+    { fri: [['22:00', '06:00']] }, { sun: [['18:00', '01:30']], mon: [] }, { mon: [['20:00', '24:00']] }, { mon: [['8:00', ' 9:30 ']] },
+    { note: 'By appointment' }, {}, null, [], { mon: 'closed', tue: null, wed: {} }, { mon: [['08:00', '08:00'], ['25:00', '26:00'], ['08:60', '10:00']] },
+    { mon: [['08:00']], tue: ['08:00'], wed: [[null, null]], thu: [['08:000', '17:00']], fri: [['24:00', '03:00']] },
+  ];
+  // every 35 minutes for a week and a day: all minutes that matter, on every weekday
+  const start = Date.parse('2026-12-27T15:55:00Z');
+  const times = Array.from({ length: 330 }, (_, i) => new Date(start + i * 35 * 60000));
+  for (const edge of ['08:00', '17:00', '02:00', '00:00', '01:30', '06:00', '22:00', '23:59']) {
+    for (let d = 28; d <= 31; d++) times.push(new Date(`2026-12-${d}T${edge}:00+08:00`), new Date(Date.parse(`2026-12-${d}T${edge}:00+08:00`) - 60000));
+  }
+  const { rows } = await db.query(`select c.i::int, t.i::int as k, public.is_open_at(nullif(c.h, 'null'::jsonb), t.at) as open
+      from jsonb_array_elements($1::jsonb) with ordinality c(h, i) cross join unnest($2::timestamptz[]) with ordinality t(at, i)`,
+  [JSON.stringify(cases), times.map((d) => d.toISOString())]);
+  assert.equal(rows.length, cases.length * times.length);
+  const wrong = rows.filter((r) => r.open !== (openStatus(cases[r.i - 1], times[r.k - 1]).state === 'open'))
+    .map((r) => `${JSON.stringify(cases[r.i - 1])} at ${times[r.k - 1].toISOString()}: database says ${r.open}`);
+  assert.deepEqual(wrong, []);
+  assert.ok(rows.some((r) => r.open) && rows.some((r) => !r.open));
+});
+
+test('search_businesses: p_open_now returns exactly the open ones, and calls without it still work', async () => {
+  const q = (sql) => asRole(db, 'anon', null, (tx) => tx.query(sql));
+  const all = (await q('select slug, hours, total_count::int n from public.search_businesses(p_limit => 60)')).rows;
+  const now = new Date();
+  const open = (await q('select slug, total_count::int n from public.search_businesses(p_limit => 60, p_open_now => true)')).rows;
+  const expected = all.filter((b) => openStatus(b.hours, now).state === 'open').map((b) => b.slug);
+  assert.deepEqual(open.map((b) => b.slug), expected);
+  assert.ok(open.length >= 1, 'the 24-hour samples are always open');
+  assert.equal(open[0].n, open.length, 'the total counts only the open ones');
+  assert.equal((await q('select slug from public.search_businesses(p_limit => 60, p_open_now => null)')).rows.length, all.length);
+});
+
+test('the starting categories and packages have a Filipino text', async () => {
+  const names = (await db.query('select name from public.categories')).rows.map((r) => r.name);
+  const pkgs = (await db.query('select description, period_label, features from public.packages')).rows;
+  const texts = [...names, ...pkgs.flatMap((p) => [p.description, p.period_label, ...p.features])];
+  assert.ok(texts.length > 20);
+  assert.deepEqual(texts.filter((x) => !Object.hasOwn(fil.data, x)), [], 'add these to `data` in i18n/fil.js');
 });
 
 test('full-text search: prefix words, tags, location names', async () => {
