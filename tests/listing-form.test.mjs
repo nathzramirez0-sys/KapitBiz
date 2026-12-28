@@ -55,6 +55,7 @@ const record = {
   hours: {}, package_id: 2, is_featured: true, featured_scope: 'city', status: 'draft', starts_at: '2026-12-28', expires_at: '2027-12-28',
 };
 const preview = (extra = {}) => previewData({
+  id: 'biz-1',
   record: { ...record, ...extra }, category: { id: 3, name: 'Food', slug: 'food', is_active: true },
   place: { id: 9, name: 'Cebu City', slug: 'cebu-city', area_slug: 'cebu', hasProvince: true },
   photos: [{ id: 'x', storage_path: 'b/1.webp', thumb_path: 'b/1t.webp', width: 1200, height: 800, alt_text: 'Front', sort_order: 1 }],
@@ -63,6 +64,7 @@ const preview = (extra = {}) => previewData({
 test('preview: has what the business page draws', () => {
   const p = preview();
   assert.equal(p.name, 'Aling Nena Eatery');
+  assert.equal(p.id, 'biz-1', '"More to explore" leaves out the business with this id');
   assert.deepEqual(p.location, { id: 9, name: 'Cebu City', slug: 'cebu-city', area_slug: 'cebu' });
   assert.deepEqual(p.photos, [{ path: 'b/1.webp', thumb: 'b/1t.webp', width: 1200, height: 800, alt: 'Front' }]);
   assert.equal(p.is_featured, true);

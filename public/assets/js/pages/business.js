@@ -13,7 +13,7 @@ import { businessTitle, businessDescription, businessJsonLd, areaName } from '..
 import { breadcrumb, errorState, emptyState, setChrome, skeleton, skLine, skBox, times } from '../components/layout.js';
 import { statusPill, rowCard, directoryRowCard } from '../components/card.js';
 import { categoryLook } from '../components/categories.js';
-import { openPhotos } from '../components/photo-viewer.js';
+import { openPhotos, canOpenPhotos } from '../components/photo-viewer.js';
 import { config } from '../config.js';
 import { icon } from '../components/icons.js';
 
@@ -319,7 +319,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
   // A tap on a photo enlarges it over the page. Ctrl/Shift/middle clicks still open it in a new tab.
   main.querySelector('.gallery')?.addEventListener('click', (e) => {
     const link = e.target.closest('.gallery-item');
-    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!link || !canOpenPhotos() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     const links = [...main.querySelectorAll('.gallery-item')];
     openPhotos(photos, { start: links.indexOf(link), label: t('a11y.photosOf', { name: b.name }), signal,

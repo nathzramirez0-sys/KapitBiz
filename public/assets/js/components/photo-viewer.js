@@ -7,6 +7,15 @@ import { icon } from './icons.js';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let isOpen = false;
 
+/** Browsers from before 2022 have no <dialog>: there the photo's own link opens it in a new tab. */
+export const canOpenPhotos = () => typeof globalThis.HTMLDialogElement?.prototype.showModal === 'function';
+
+// An open photo is one extra step in the browser's history (see Closing, below). After a reload, or with the browser's
+// Forward button, the page can be on that step without a photo: step off it, or the next Back would seem to do nothing.
+const stepOff = () => { if (!isOpen && history.state?.viewer) history.back(); };
+globalThis.addEventListener?.('popstate', stepOff);
+if (globalThis.history) setTimeout(stepOff);
+
 /**
  * openPhotos(photos, { start, label, signal, onClose })
  * photos: [{ url, alt, width, height }]. start: which one first. label: names the window for screen readers.
@@ -70,12 +79,19 @@ export function openPhotos(photos, { start = 0, label = '', signal, onClose } = 
 
   $('.viewer__prev')?.addEventListener('click', () => go(index - 1));
   $('.viewer__next')?.addEventListener('click', () => go(index + 1));
-  dialog.addEventListener('keydown', (e) => {
+  // On the document: a click beside the buttons takes the focus out of the dialog
+  const onKey = (e) => {
     const to = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: photos.length - 1 }[e.key];
     if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     go(to);
-  });
+  };
+  document.addEventListener('keydown', onKey);
+
+  // Zoomed in with two fingers: one finger then moves around in the photo, instead of swiping to the next one
+  const zoom = window.visualViewport;
+  const onZoom = () => track.classList.toggle('is-zoomed', zoom.scale > 1.01);
+  zoom?.addEventListener('resize', onZoom);
 
   // ---- Closing. While it is open there is one extra step in the browser's history, so Back closes the photo
   // instead of leaving the page. It keeps the page's own id, so the router knows there is nothing to draw. ----
@@ -88,6 +104,8 @@ export function openPhotos(photos, { start = 0, label = '', signal, onClose } = 
     turned.disconnect();
     window.removeEventListener('popstate', finish);
     signal?.removeEventListener('abort', finish);
+    document.removeEventListener('keydown', onKey);
+    zoom?.removeEventListener('resize', onZoom);
     clearTimeout(settled);
     if (dialog.open) dialog.close();
     dialog.remove();
@@ -109,5 +127,6 @@ export function openPhotos(photos, { start = 0, label = '', signal, onClose } = 
   document.body.append(dialog);
   dialog.showModal();
   turned.observe(track);
+  if (zoom) onZoom();
   show(start);
 }

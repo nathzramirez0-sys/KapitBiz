@@ -6,10 +6,11 @@ const TEXT = ['name', 'slug', 'address', 'short_description', 'description', 'ph
   'facebook_url', 'website_url', 'email', 'latitude', 'longitude', 'hours'];
 
 /** The same shape as the database's get_business(), except the province and region: the tab looks those up. */
-export function previewData({ record, category, place, photos = [], sample = false }) {
+export function previewData({ id = null, record, category, place, photos = [], sample = false }) {
   const out = Object.fromEntries(TEXT.map((k) => [k, record[k] ?? null]));
   return {
     ...out,
+    id,   // so "More to explore" leaves the business itself out
     tags: record.tags || [],
     is_featured: !!record.is_featured,
     is_sample: !!sample,

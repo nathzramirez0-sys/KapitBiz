@@ -20,7 +20,7 @@ export function watchForm(form, more = () => '') {
 export const hasUnsaved = ({ except = null } = {}) => onScreen().some((w) => w.form !== except && w.read() !== w.before);
 
 /** What is on the screen now counts as saved (or may be thrown away). */
-export const forgetUnsaved = () => { watched = []; };
+export const forgetUnsaved = () => { for (const w of onScreen()) w.before = w.read(); };
 
 let asking = false;
 /**

@@ -4168,6 +4168,7 @@ html:has(> body > .viewer[open]) { overflow: hidden; }   /* the page behind stay
   scrollbar-width: none;
 }
 .viewer__track::-webkit-scrollbar { display: none; }
+.viewer__track.is-zoomed { overflow: hidden; overscroll-behavior: auto; scroll-snap-type: none; }
 .viewer__slide {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);

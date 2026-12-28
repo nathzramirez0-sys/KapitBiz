@@ -250,9 +250,11 @@ export default async function edit(el, { params, query, open }) {
 
   // What is typed now, for the checks (mistakes.js)
   const slugNow = () => slugify(val(form, 'slug') || [val(form, 'name'), place?.slug].filter(Boolean).join(' '));
+  // The town counts while the field shows it: changed and put back is fine, any other text is not a town yet
+  const townChosen = () => !!place && town.input.value.trim() === place.name;
   let takenSlug = '';   // a web address the database refused, because another listing has it
   const typed = () => ({
-    name: val(form, 'name'), category: val(form, 'category_id'), town: !!town.value, slug: slugNow(), takenSlug,
+    name: val(form, 'name'), category: val(form, 'category_id'), town: townChosen(), slug: slugNow(), takenSlug,
     facebook: val(form, 'facebook_url'), website: val(form, 'website_url'), email: val(form, 'email'),
     latitude: val(form, 'latitude'), longitude: val(form, 'longitude'),
     hours: Object.fromEntries(DAYS.map((d) => [d, {
@@ -288,7 +290,7 @@ export default async function edit(el, { params, query, open }) {
       n.textContent = text;
       n.className = `part__note${tone ? ` pill pill-${tone}` : ''}`;
     };
-    note('details', (town.value && place?.name) || 'Town not chosen yet');
+    note('details', townChosen() ? place.name : 'Town not chosen yet');
     const filled = ['phone', 'messenger', 'whatsapp', 'email', 'facebook_url', 'website_url'].filter((k) => val(form, k)).length;
     note('contact', filled ? `${filled} of 6 filled in` : 'None yet');
     const days = DAYS.filter((d) => !form.elements[`closed_${d}`].checked && form.elements[`o1_${d}`].value && form.elements[`c1_${d}`].value).length;
@@ -362,6 +364,7 @@ export default async function edit(el, { params, query, open }) {
 
   /** Saves the form. Resolves true when it is saved. */
   async function save() {
+    takenSlug = '';   // ask the database again: the address may be free by now
     const mistakes = findMistakes(typed());
     if (mistakes.length) { showMistakes(mistakes, 'Not saved.'); return false; }
     const record = readRecord();
@@ -370,13 +373,14 @@ export default async function edit(el, { params, query, open }) {
       owner_messenger: nul(val(form, 'owner_messenger')), owner_email: nul(val(form, 'owner_email')),
       notes: nul(val(form, 'notes')), consent_to_publish: $('#consent').checked, consent_date: nul(val(form, 'consent_date')),
     };
-    const btn = $('#save');
-    busy(btn, true);
+    // No typing while it saves: the page is drawn again afterwards, and that would lose it
+    const saving = (on) => { busy($('#save'), on); el.querySelectorAll('#biz, #part-photos').forEach((x) => { x.inert = on; }); };
+    saving(true);
     try {
       if (record.featured_scope === 'province' && place.hasProvince !== true) {
         place.hasProvince = await cityHasProvince(place.id);
         featureHint();
-        if (scopeIssue()) { busy(btn, false); showMistakes(findMistakes(typed()), 'Not saved.'); return false; }
+        if (scopeIssue()) { saving(false); showMistakes(findMistakes(typed()), 'Not saved.'); return false; }
       }
       let saved;
       if (b) saved = await must(sb.from('businesses').update(record).eq('id', b.id).select('id').single());
@@ -388,26 +392,30 @@ export default async function edit(el, { params, query, open }) {
       if (b) await redraw(); else location.hash = `#/listings/${saved.id}?part=photos`;
       return true;
     } catch (err) {
-      busy(btn, false);
-      if (err.code === '23505') { takenSlug = record.slug; showMistakes(findMistakes(typed()), 'Not saved.'); }
-      else toast(err.message, 'error');
+      saving(false);
+      if (err.code === '23505') takenSlug = record.slug;
+      const list = takenSlug ? findMistakes(typed()) : [];
+      if (list.length) showMistakes(list, 'Not saved.'); else toast(err.message, 'error');
       return false;
     }
   }
   form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
 
   // Preview: the link opens a new tab, which draws the page from what is put in storage here
-  let photos = [];
+  let photos = b ? null : [];   // null: still loading
   $('#preview').addEventListener('click', (e) => {
     const missing = findMistakes(typed()).filter(([field]) => PREVIEW_NEEDS.includes(field));
     if (missing.length) { e.preventDefault(); showMistakes(missing, 'No preview yet.'); return; }
+    if (!photos) { e.preventDefault(); toast('The photos are still loading. Try again in a moment.'); return; }
+    const withText = photos.map((ph) => ({ ...ph, alt_text: el.querySelector(`[data-alt="${ph.id}"]`)?.value.trim() || null }));
     const record = readRecord();
     const category = cats.find((c) => c.id === record.category_id);
-    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(previewData({ record, category, place, photos, sample: b?.is_sample }))); }
+    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(previewData({ id: b?.id, record, category, place, photos: withText, sample: b?.is_sample }))); }
     catch { e.preventDefault(); toast('Your browser blocked the preview. Allow this site to store data, then try again.', 'error'); }
   });
 
-  watchForm(form, () => `${place?.id ?? ''} ${town.input.value}`);
+  // Also watched: the town, and a photo description that is still being typed (it saves when you leave the field)
+  watchForm(form, () => `${place?.id ?? ''} ${town.input.value} ${[...el.querySelectorAll('[data-alt]')].some((i) => i.value !== i.defaultValue)}`);
   if (!b) return;
 
   $('#renew').addEventListener('click', async () => {
@@ -485,13 +493,10 @@ async function photosManager(box, b, pkgs, onCount) {
   const reload = () => photosManager(box, b, pkgs, onCount);
 
   box.querySelectorAll('[data-alt]').forEach((input) => input.addEventListener('change', async () => {
-    const text = input.value.trim() || null;
-    try {
-      await must(sb.from('business_photos').update({ alt_text: text }).eq('id', input.dataset.alt));
-      photos.find((ph) => ph.id === input.dataset.alt).alt_text = text;   // for the preview
-      toast('Photo description saved.');
-    }
-    catch (err) { toast(err.message, 'error'); }
+    const before = input.defaultValue;
+    input.defaultValue = input.value;   // on its way: no longer unsaved typing
+    try { await must(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); toast('Photo description saved.'); }
+    catch (err) { input.defaultValue = before; toast(err.message, 'error'); }
   }));
 
   box.querySelectorAll('[data-move]').forEach((btn) => btn.addEventListener('click', async () => {
