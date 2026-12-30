@@ -67,11 +67,12 @@ KapitBiz/
 ├── scripts/
 │   ├── psgc/import-psgc.mjs     ← rebuilds the location data from the PSGC
 │   ├── dev-server.mjs           ← preview server for your computer
+│   ├── keep-awake.mjs           ← the daily "keep Supabase awake" read
 │   └── vendor.mjs               ← updates public/assets/vendor/supabase.js
 ├── data/psgc/locations.csv      ← cleaned location list (also importable from the admin)
 ├── tests/                       ← automated tests
 ├── docs/                        ← admin guide, launch checklist, free-plan notes, …
-└── .github/workflows/           ← optional "keep Supabase awake" job
+└── .github/workflows/           ← runs "keep Supabase awake" every day
 ```
 
 ---
@@ -254,14 +255,11 @@ Follow [docs/WEB_ADDRESS.md](docs/WEB_ADDRESS.md): buying it, connecting it in C
 
 ## Step 10 (optional): Stop the free database from pausing
 
-Free Supabase projects pause after about a week with no activity. The included GitHub Action reads one row every 3 days.
+Free Supabase projects pause after about a week with too little activity. The included GitHub Action reads one row every day. There is nothing to set up: it uses the address and the public key in `public/assets/js/config.js`.
 
-1. GitHub → your **KapitBiz** repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Add:
-   - `SUPABASE_URL`: your project URL
-   - `SUPABASE_ANON_KEY`: your publishable/anon key
-2. GitHub → **Actions** tab → "Keep Supabase awake" → **Run workflow** to test it. It should finish with a green check.
+To test it: GitHub → **Actions** tab → "Keep Supabase awake" → **Run workflow**. It should finish with a green check. On your own computer: `node scripts/keep-awake.mjs`.
 
-GitHub turns scheduled jobs off in repos with no commits for 60 days and emails you. Re-enable it from the Actions tab.
+GitHub turns scheduled jobs off in public repos with no activity for 60 days. Re-enable it from the Actions tab.
 
 ---
 

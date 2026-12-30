@@ -63,5 +63,5 @@ Not code, but worth doing early:
 - [ ] Your Supabase, Cloudflare, GitHub and domain registrar accounts use **strong, different passwords** and **two-factor authentication**.
 - [ ] **Two-step login** is on in Admin → Settings, and the recovery codes of the account that opens Supabase (GitHub, or Supabase itself) are on paper. See "Two-step login" in the [admin guide](ADMIN_GUIDE.md).
 - [ ] You know where your Supabase **database password** is saved (README Step 1).
-- [ ] Optional: set up the keep-awake GitHub Action (README Step 10).
+- [ ] GitHub → **Actions** → "Keep Supabase awake" shows a green check for its last run (README Step 10).
 - [ ] Re-read the current terms of Cloudflare Pages (or Netlify) and Supabase for commercial use.
