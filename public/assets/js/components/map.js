@@ -8,7 +8,7 @@ import { html, mount } from '../lib/html.js';
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 
-const TILE = 256;
+export const TILE = 256;
 const ZOOM = { min: 12, start: 16, max: 18 };   // a town … a few streets … single buildings
 
 const num = (v) => (v == null || v === '' ? NaN : Number(v));
@@ -18,11 +18,30 @@ export function hasSpot(b) {
   return Math.abs(num(b.latitude)) <= 85 && Math.abs(num(b.longitude)) <= 180;
 }
 
+/** A place on the world map in pixels, at one zoom step. */
+export function toPixels(lat, lng, zoom) {
+  const size = TILE * 2 ** zoom;
+  return {
+    x: ((lng + 180) / 360) * size,
+    y: ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * size,
+  };
+}
+
+/** The other way round: those pixels as { lat, lng }. */
+export function toSpot(x, y, zoom) {
+  const size = TILE * 2 ** zoom;
+  return { lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / size))) * 180) / Math.PI, lng: (x / size) * 360 - 180 };
+}
+
 /** The tiles that cover a box of w x h px centred on (lat, lng); left/top are px from the centre. */
 export function tilesFor(lat, lng, zoom, w, h) {
+  const { x, y } = toPixels(lat, lng, zoom);
+  return tilesAround(Math.round(x), Math.round(y), zoom, w, h);
+}
+
+/** The same for a centre in pixels. */
+export function tilesAround(x0, y0, zoom, w, h) {
   const n = 2 ** zoom;
-  const x0 = Math.round(((lng + 180) / 360) * n * TILE);
-  const y0 = Math.round(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n * TILE);
   const tiles = [];
   for (let y = Math.floor((y0 - h / 2) / TILE); y * TILE < y0 + h / 2; y++) {
     for (let x = Math.floor((x0 - w / 2) / TILE); x * TILE < x0 + w / 2; x++) {
@@ -32,7 +51,7 @@ export function tilesFor(lat, lng, zoom, w, h) {
   return tiles;
 }
 
-const tileUrl = (z, { x, y }) => config.map.tiles.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+export const tileUrl = (z, { x, y }) => config.map.tiles.replace('{z}', z).replace('{x}', x).replace('{y}', y);
 
 /** Markup: the drawing with the pin, and for a listing with an exact spot also the map controls. */
 export function mapBox(b) {

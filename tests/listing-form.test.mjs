@@ -49,6 +49,23 @@ test('form: half-filled opening hours are pointed out instead of being dropped',
   assert.deepEqual(fields({ hours }), ['[name="c1_tue"]', '[name="o2_wed"]'], 'a closed day does not count');
 });
 
+test('form: the map location needs both numbers, in the Philippines', () => {
+  assert.deepEqual(fields({ longitude: '' }), ['#longitude']);
+  assert.deepEqual(fields({ latitude: '' }), ['#latitude']);
+  assert.equal(fields({ latitude: '123.8854', longitude: '10.3157' }).length, 1, 'swapped: one message, not two');
+  assert.deepEqual(fields({ latitude: '48.85', longitude: '2.35' }), ['#latitude'], 'Paris');
+});
+
+test('form: a price needs a name, a name does not need a price', () => {
+  assert.deepEqual(fields({ prices: [{ id: '1', name: 'Sisig', price: '' }, { id: '2', name: '', price: '' }] }), []);
+  assert.deepEqual(fields({ prices: [{ id: '1', name: 'Sisig', price: '180' }, { id: '2', name: '', price: '90' }] }), ['[data-row="2"] [data-price-name]']);
+});
+
+test('form: pasted prices that are not in the list yet stop the save', () => {
+  assert.deepEqual(fields({ pasted: 'Sisig - 180' }), ['#price-text']);
+  assert.deepEqual(fields({ pasted: '' }), []);
+});
+
 const record = {
   name: 'Aling Nena Eatery', slug: 'aling-nena', address: 'Colon St', short_description: null, description: null, tags: ['bulalo'],
   phone: '0917 111 2222', messenger: null, whatsapp: null, email: null, facebook_url: null, website_url: null, latitude: null, longitude: null,
@@ -82,4 +99,14 @@ test('preview: the page is kept out of search engines and loads only the public 
   const page = readFileSync(new URL('../public/admin/preview.html', import.meta.url), 'utf8');
   assert.match(page, /<meta name="robots" content="noindex, nofollow">/);
   assert.deepEqual([...page.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]), ['/assets/css/site.css']);
+});
+
+test('preview: the price list, and the notice until its last day', () => {
+  const list = [{ name: 'Sisig', price: '180' }];
+  assert.deepEqual(preview({ price_list: list }).price_list, list);
+  const at = (today, until) => previewData({ record: { ...record, notice: 'Closed on January 1', notice_until: until }, category: {}, place: {}, today }).notice;
+  assert.equal(at('2027-01-01', '2027-01-01'), 'Closed on January 1');
+  assert.equal(at('2027-01-02', '2027-01-01'), null);
+  assert.equal(at('2027-01-02', null), 'Closed on January 1', 'no last day: it stays');
+  assert.equal(preview().notice, null);
 });

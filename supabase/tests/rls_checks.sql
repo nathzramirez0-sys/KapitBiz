@@ -49,6 +49,7 @@ begin
   insert into public.business_photos (business_id, storage_path) values (v_live, 'rls-test/live.webp');
   insert into public.business_photos (business_id, storage_path) values (v_hidden, 'rls-test/hidden.webp');
   insert into public.payments (business_id, business_name, amount_php, method) values (v_live, 'RLS test live', 1, 'cash');
+  insert into public.listing_stats (business_id, kind, n) values (v_live, 'view', 5);
 
   -- =================== ANONYMOUS VISITOR ===================
   execute 'set local role anon';
@@ -69,7 +70,7 @@ begin
   select count(*) into n from public.business_photos where business_id in (v_live, v_hidden);
   results := results || format('%s|anon sees photos of live listings only|rows=%s', n = 1, n);
 
-  foreach t in array array['business_private', 'payments', 'admins'] loop
+  foreach t in array array['business_private', 'payments', 'admins', 'listing_stats'] loop
     begin
       execute format('select count(*) from public.%I', t) into n;
       ok := (n = 0); err := format('returned %s rows', n);
@@ -93,6 +94,13 @@ begin
   results := results || format('%s|anon can NOT add a business|%s', ok, err);
 
   begin
+    update public.listing_stats set n = 999 where business_id = v_live;
+    ok := false; err := 'update succeeded';
+  exception when insufficient_privilege then ok := true; err := 'permission denied (good)';
+  end;
+  results := results || format('%s|anon can NOT change the view counts|%s', ok, err);
+
+  begin
     update public.categories set name = name where id = v_cat;
     get diagnostics n = row_count;
     ok := (n = 0); err := format('%s rows changed', n);
@@ -107,7 +115,11 @@ begin
   end;
   results := results || format('%s|anon can NOT call admin functions|%s', ok, err);
 
+  -- The one thing a visitor can write: +1 for a live listing. A hidden one is ignored.
+  perform public.count_visit(v_live, 'view'), public.count_visit(v_hidden, 'view'), public.count_visit(v_live, 'nonsense');
   execute 'reset role';
+  select sum(s.n) into n from public.listing_stats s where s.business_id in (v_live, v_hidden);
+  results := results || format('%s|a visit adds exactly 1, and only to a live listing|total=%s (5 + 1)', n = 6, n);
 
   -- =================== LOGGED-IN, BUT NOT AN ADMIN ===================
   execute 'set local role authenticated';
@@ -121,6 +133,9 @@ begin
 
   select count(*) into n from public.payments;
   results := results || format('%s|non-admin user can NOT read payments|rows=%s', n = 0, n);
+
+  select count(*) into n from public.listing_stats;
+  results := results || format('%s|non-admin user can NOT read the view counts|rows=%s', n = 0, n);
 
   begin
     insert into public.businesses (slug, name, category_id, location_id) values ('rls-user-insert', 'x', v_cat, v_loc);

@@ -2,15 +2,21 @@
 import { sb, must, mustChange, manilaToday, addMonths, slugify, photoUrl, removePhotoFiles, listingState } from '../sb.js';
 import { html, mount, toast, confirmDialog, busy, errorBox, statePill, peso, fmtDate, pageHead, icon } from '../ui.js';
 import { placeSearch } from '../../components/place-search.js';
-import { preparePhoto, ACCEPTED } from '../image.js';
+import { preparePhoto, preparePicture, decode, ACCEPTED } from '../image.js';
+import { cropDialog } from '../crop.js';
 import { DAYS } from '../../lib/hours.js';
 import { config } from '../../config.js';
 import { openRenew } from './renew.js';
+import { visitsPanel } from './visits.js';
 import { scopeProblem, packageGap } from '../featured.js';
 import { findMistakes, mistakeMarks, PREVIEW_NEEDS } from '../mistakes.js';
 import { watchForm, hasUnsaved, forgetUnsaved } from '../unsaved.js';
 import { previewData, PREVIEW_KEY } from '../preview-data.js';
 import { makeSortable, moved } from '../sortable.js';
+import { priceEditor } from '../price-list.js';
+import { missingInfo, MISSING } from '../missing.js';
+import { parseSpot } from '../centres.js';
+import { pickSpot } from '../spot-picker.js';
 
 const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const opt = (v, label, sel) => html`<option value="${v}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${label}</option>`;
@@ -63,10 +69,11 @@ function readHours(form) {
   return any || note ? out : null;
 }
 
-// The parts of the form, in order: [id, title, icon]. Photos come after the listing exists.
+// The parts of the form, in order: [id, title, icon]. Photos and visits come after the listing exists.
 const PARTS = [
   ['details', 'Business details', 'store'], ['contact', 'Contact buttons', 'phone'], ['hours', 'Opening hours', 'clock'],
-  ['package', 'Listing and package', 'package'], ['owner', 'Owner and consent', 'user'], ['photos', 'Photos', 'image'],
+  ['prices', 'Prices and notice', 'tag'], ['package', 'Listing and package', 'package'], ['owner', 'Owner and consent', 'user'], ['photos', 'Photos', 'image'],
+  ['visits', 'Views and taps', 'chart'],
 ];
 
 /** One part that opens and closes. data-note is the short summary on the right (see showNotes). */
@@ -90,9 +97,9 @@ function openPart(el, id, { scroll = true } = {}) {
 }
 
 // What "Copy this listing" takes along, for a second branch or a similar business. Not: the town, address and
-// map location (another branch is somewhere else), photos, dates, Featured, notes and the owner's consent.
+// map location (another branch is somewhere else), photos, notice, dates, Featured, notes and the owner's consent.
 const COPIED = ['category_id', 'short_description', 'description', 'tags', 'phone', 'messenger', 'whatsapp', 'email',
-  'facebook_url', 'website_url', 'hours', 'package_id'];
+  'facebook_url', 'website_url', 'hours', 'price_list', 'package_id'];
 const COPIED_OWNER = ['owner_name', 'owner_phone', 'owner_messenger', 'owner_email'];
 
 export default async function edit(el, { params, query, open }) {
@@ -143,6 +150,7 @@ export default async function edit(el, { params, query, open }) {
     ${copy ? html`<p class="notice" id="copied"><strong>Copied from ${copy.name}.</strong> Still to do: change the name if needed, choose the town, and fill in the address.
       Photos and the owner's consent are not copied. Nothing is saved until you press "Create listing".</p>`
       : from ? html`<p class="notice">The listing you wanted to copy was not found, so this form is empty.</p>` : ''}
+    ${b ? html`<div class="missing" id="missing" role="status" hidden></div>` : ''}
     <form id="biz" class="admin-form" novalidate>
       ${part('details', html`<p class="part__who">Everyone can see this.</p>
         <div class="form-grid">
@@ -154,9 +162,18 @@ export default async function edit(el, { params, query, open }) {
           <div class="field" id="loc-field"></div>
           <div class="field span-2"><label class="field-label" for="address">Address (barangay, street, landmark)</label>
             <input id="address" name="address" class="input" maxlength="300" value="${v.address || ''}"></div>
+          <div class="field span-2 spot" role="group" aria-labelledby="spot-title">
+            <span class="field-label" id="spot-title">Map location</span>
+            <div class="spot__buttons"><button type="button" class="btn btn-soft" id="spot-pick">${icon('map-pin')}<span>Pick on the map</span></button>
+              <button type="button" class="btn btn-ghost" id="spot-clear" hidden>Remove pin</button></div>
+            <div class="spot__numbers">
+              <label class="field-label" for="latitude">Latitude<input id="latitude" name="latitude" class="input" inputmode="decimal" value="${v.latitude ?? ''}" placeholder="10.3157"></label>
+              <label class="field-label" for="longitude">Longitude<input id="longitude" name="longitude" class="input" inputmode="decimal" value="${v.longitude ?? ''}" placeholder="123.8854"></label>
+            </div>
+            <span class="field-hint">For the map and “Near me”. You can also paste both numbers from Google Maps in the first box.</span></div>
           <div class="field span-2"><label class="field-label" for="slug">Web address</label>
             <div class="slug-row"><span class="muted">/b/</span><input id="slug" name="slug" class="input" maxlength="90" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${v.slug || ''}"></div>
-            <span class="field-hint">Lowercase letters, numbers and dashes. Filled in automatically from the name and town.</span></div>
+            <span class="field-hint">Lowercase letters, numbers and dashes. ${b ? 'After you print a QR poster or share the link, leave this as it is.' : 'Filled in automatically from the name and town.'}</span></div>
           <div class="field span-2"><label class="field-label" for="short_description">Short description (shown on cards, max 200)</label>
             <input id="short_description" name="short_description" class="input" maxlength="200" value="${v.short_description || ''}"></div>
           <div class="field span-2"><label class="field-label" for="description">Long description</label>
@@ -180,17 +197,24 @@ export default async function edit(el, { params, query, open }) {
             <input id="facebook_url" name="facebook_url" class="input" type="url" maxlength="300" value="${v.facebook_url || ''}" placeholder="https://www.facebook.com/..."></div>
           <div class="field"><label class="field-label" for="website_url">Website</label>
             <input id="website_url" name="website_url" class="input" type="url" maxlength="300" value="${v.website_url || ''}" placeholder="https://..."></div>
-          <div class="field"><label class="field-label" for="latitude">Latitude (optional, for the map)</label>
-            <input id="latitude" name="latitude" class="input" inputmode="decimal" value="${v.latitude ?? ''}" placeholder="10.3157"></div>
-          <div class="field"><label class="field-label" for="longitude">Longitude (optional)</label>
-            <input id="longitude" name="longitude" class="input" inputmode="decimal" value="${v.longitude ?? ''}" placeholder="123.8854"></div>
-        </div>
-        <p class="field-hint">Tip: in Google Maps, long-press the place and copy the two numbers shown.</p>`, { open: isOpen('contact') })}
+        </div>`, { open: isOpen('contact') })}
 
       ${part('hours', html`<p class="part__who">Everyone can see this.</p>
         ${hoursEditor(v.hours)}
         <div class="field"><label class="field-label" for="hours_note">Hours note (optional)</label>
           <input id="hours_note" name="hours_note" class="input" maxlength="150" value="${v.hours?.note || ''}" placeholder="e.g. Closed on holidays"></div>`, { open: isOpen('hours') })}
+
+      ${part('prices', html`<p class="part__who">Everyone can see this. Leave it empty if there is nothing to tell.</p>
+        <div class="form-grid">
+          <div class="field span-2"><label class="field-label" for="notice">Notice for customers (max 160)</label>
+            <input id="notice" name="notice" class="input" maxlength="160" value="${v.notice || ''}" placeholder="e.g. Closed on January 1, or 10% off this week"></div>
+          <div class="field"><label class="field-label" for="notice_until">Last day to show the notice</label>
+            <input id="notice_until" name="notice_until" class="input" type="date" value="${v.notice_until || ''}">
+            <span class="field-hint" id="notice-hint">It disappears by itself after this day. Empty: it stays until you remove it.</span></div>
+        </div>
+        <h3 class="part__sub">Price list</h3>
+        <p class="field-hint">A plain number gets the ₱ sign. You can also type “from ₱500” or “ask”.</p>
+        <div id="prices"></div>`, { open: isOpen('prices') })}
 
       ${part('package', html`
         <div class="form-grid">
@@ -234,8 +258,10 @@ export default async function edit(el, { params, query, open }) {
           </div>
         </div>`, { open: isOpen('owner'), next: !!b })}
     </form>
-    ${b ? part('photos', html`<div id="photos"></div>`, { open: isOpen('photos'), next: false }) : html`<p class="muted form-after">You can add photos after creating the listing.</p>`}
+    ${b ? part('photos', html`<div id="photos"></div>`, { open: isOpen('photos'), next: false }) : ''}
+    ${b ? part('visits', html`<div id="visits"></div>`, { open: isOpen('visits'), next: false }) : html`<p class="muted form-after">You can add photos after creating the listing.</p>`}
     ${b ? html`<div class="form-after form-after--row"><a class="btn" href="#/listings/new?from=${b.id}" id="copy">${icon('copy')}Copy this listing</a>
+      ${state.key === 'live' || state.key === 'expiring' ? html`<a class="btn" href="/admin/poster?b=${encodeURIComponent(b.slug)}" target="_blank" rel="noopener" id="poster">${icon('qr-code')}QR poster<span class="sr-only"> (opens in a new tab)</span></a>` : ''}
       <button class="btn btn-danger" type="button" id="delete">Delete this listing…</button></div>` : ''}
     <div class="form-actions sticky-actions">
       <button class="btn btn-primary" type="submit" form="biz" id="save">${b ? 'Save changes' : 'Create listing'}</button>
@@ -245,6 +271,8 @@ export default async function edit(el, { params, query, open }) {
 
   const form = el.querySelector('#biz');
   const $ = (s) => el.querySelector(s);
+  let photos = b ? null : [];   // null: still loading, false: could not be loaded
+  const prices = priceEditor($('#prices'), v.price_list, () => refresh());
 
   let found = [];   // the last search results for the town
   const findTowns = async (q) => {
@@ -273,6 +301,23 @@ export default async function edit(el, { params, query, open }) {
   $('#name').addEventListener('input', autoSlug);
   $('#slug').addEventListener('input', () => { slugTouched = true; });
 
+  // The map location: from the map, typed, or pasted as "10.3157, 123.8854" into either box
+  const setSpot = (s) => { $('#latitude').value = s ? s.lat : ''; $('#longitude').value = s ? s.lng : ''; refresh(); };
+  const spotNow = () => (findMistakes(typed()).some(([f]) => f === '#latitude' || f === '#longitude') || !val(form, 'latitude') ? null
+    : { lat: Number(val(form, 'latitude')), lng: Number(val(form, 'longitude')) });
+  for (const box of [$('#latitude'), $('#longitude')]) {
+    box.addEventListener('paste', (e) => {
+      const s = parseSpot(e.clipboardData?.getData('text') || '');
+      if (s) { e.preventDefault(); setSpot(s); toast('Both numbers filled in.'); }
+    });
+    box.addEventListener('change', () => { const s = parseSpot(box.value); if (s) setSpot(s); });
+  }
+  $('#spot-clear').addEventListener('click', () => { setSpot(null); $('#spot-pick').focus(); });
+  $('#spot-pick').addEventListener('click', async () => {
+    const s = await pickSpot({ spot: spotNow(), areaSlug: place?.area_slug, name: val(form, 'name') });
+    if (s && form.isConnected) { setSpot(s); toast(`Map location set. Press "${b ? 'Save changes' : 'Create listing'}" to keep it.`); }
+  });
+
   // What is typed now, for the checks (mistakes.js)
   const slugNow = () => slugify(val(form, 'slug') || [val(form, 'name'), place?.slug].filter(Boolean).join(' '));
   // Chosen from the list, or its name changed and put back. Many towns share a name (San Fernando, San Jose...):
@@ -283,7 +328,7 @@ export default async function edit(el, { params, query, open }) {
   const typed = () => ({
     name: val(form, 'name'), category: val(form, 'category_id'), town: townChosen(), slug: slugNow(), takenSlug,
     facebook: val(form, 'facebook_url'), website: val(form, 'website_url'), email: val(form, 'email'),
-    latitude: val(form, 'latitude'), longitude: val(form, 'longitude'),
+    latitude: val(form, 'latitude'), longitude: val(form, 'longitude'), prices: prices.rows(), pasted: prices.waiting(),
     hours: Object.fromEntries(DAYS.map((d) => [d, {
       closed: form.elements[`closed_${d}`].checked,
       ...Object.fromEntries(['o1', 'c1', 'o2', 'c2'].map((k) => [k, form.elements[`${k}_${d}`].value])),
@@ -322,14 +367,39 @@ export default async function edit(el, { params, query, open }) {
     note('contact', filled ? `${filled} of 6 filled in` : 'None yet');
     const days = DAYS.filter((d) => !form.elements[`closed_${d}`].checked && form.elements[`o1_${d}`].value && form.elements[`c1_${d}`].value).length;
     note('hours', days === 7 ? 'Open every day' : days ? `Open ${days} day${days === 1 ? '' : 's'} a week` : 'Not set');
+    const items = prices.read()?.length || 0;
+    const over = val(form, 'notice') && val(form, 'notice_until') && val(form, 'notice_until') < today;
+    if (over) note('prices', 'Notice has ended', 'expiring');
+    else note('prices', [items && `${items} price${items === 1 ? '' : 's'}`, val(form, 'notice') && 'notice on'].filter(Boolean).join(', ') || 'None');
+    $('#spot-clear').hidden = !val(form, 'latitude') && !val(form, 'longitude');
+    $('#spot-pick span').textContent = val(form, 'latitude') ? 'Move the pin' : 'Pick on the map';
     const pkg = pkgs.find((k) => String(k.id) === val(form, 'package_id'));
     const gap = packageGap({ pkg, featured: $('#is_featured').checked });
     if (scopeIssue() || gap === 'missing') note('package', 'Check Featured', 'expiring');
     else note('package', [pkg?.name || 'No package yet', val(form, 'expires_at') && `ends ${fmtDate(val(form, 'expires_at'))}`].filter(Boolean).join(', '));
     note('owner', $('#consent').checked ? 'Owner agreed' : 'No consent yet', $('#consent').checked ? 'live' : 'expiring');
   };
+  /** "Still missing: photos, opening hours": each one opens the part where you add it. */
+  let lacks = '';
+  const showMissing = () => {
+    if (!b) return;
+    const keys = missingInfo({ ...readRecord(), photos: photos ? photos.length : 1 });   // not known yet: say nothing
+    if (keys.join() === lacks) return;
+    lacks = keys.join();
+    $('#missing').hidden = !keys.length;
+    mount($('#missing'), html`<span>${icon('list-checks')}<strong>Still missing</strong></span>${keys.map((k) => html`
+      <button type="button" class="btn btn-small" data-go="${k}">${MISSING[k][0][0].toUpperCase()}${MISSING[k][0].slice(1)}</button>`)}`);
+  };
+  $('#missing')?.addEventListener('click', (e) => {
+    const key = e.target.closest('[data-go]')?.dataset.go;
+    if (!key) return;
+    openPart(el, MISSING[key][1]);
+    const field = $({ map: '#spot-pick', about: '#short_description', contact: '#phone', hours: '[name="closed_mon"]', photos: '#photo-input' }[key]);
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
+  });
   /** After every change: a mistake that is fixed loses its red message, and the summaries follow. */
-  const refresh = () => { marks.keep(findMistakes(typed())); showNotes(); };
+  const refresh = () => { marks.keep(findMistakes(typed())); showNotes(); showMissing(); };
   form.addEventListener('input', refresh);
   form.addEventListener('change', refresh);
   el.querySelectorAll('[data-next]').forEach((btn) => btn.addEventListener('click', () => {
@@ -378,7 +448,7 @@ export default async function edit(el, { params, query, open }) {
   };
 
   /** The public fields as they are in the form now. */
-  const readRecord = () => {
+  function readRecord() {
     const lat = val(form, 'latitude'); const lng = val(form, 'longitude');
     return {
       name: val(form, 'name'), slug: slugNow(), category_id: Number(val(form, 'category_id')), location_id: place?.id,
@@ -388,11 +458,12 @@ export default async function edit(el, { params, query, open }) {
       phone: nul(val(form, 'phone')), messenger: nul(val(form, 'messenger')), whatsapp: nul(val(form, 'whatsapp')),
       email: nul(val(form, 'email')), facebook_url: nul(val(form, 'facebook_url')), website_url: nul(val(form, 'website_url')),
       latitude: lat ? Number(lat) : null, longitude: lng ? Number(lng) : null,
-      hours: readHours(form), package_id: Number(val(form, 'package_id')) || null,
+      hours: readHours(form), price_list: prices.read(),
+      notice: nul(val(form, 'notice')), notice_until: val(form, 'notice') ? nul(val(form, 'notice_until')) : null, package_id: Number(val(form, 'package_id')) || null,
       is_featured: $('#is_featured').checked, featured_scope: $('#is_featured').checked ? val(form, 'featured_scope') : null,
       status: val(form, 'status'), starts_at: nul(val(form, 'starts_at')), expires_at: nul(val(form, 'expires_at')),
     };
-  };
+  }
 
   /** Saves the form. Resolves true when it is saved. */
   async function save() {
@@ -436,7 +507,6 @@ export default async function edit(el, { params, query, open }) {
   form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
 
   // Preview: the link opens a new tab, which draws the page from what is put in storage here
-  let photos = b ? null : [];   // null: still loading, false: could not be loaded
   $('#preview').addEventListener('click', (e) => {
     const missing = findMistakes(typed()).filter(([field]) => PREVIEW_NEEDS.includes(field));
     if (missing.length) { e.preventDefault(); showMistakes(missing, 'No preview yet.'); return; }
@@ -445,12 +515,12 @@ export default async function edit(el, { params, query, open }) {
     const withText = photos.map((ph) => ({ ...ph, alt_text: el.querySelector(`[data-alt="${ph.id}"]`)?.value.trim() || null }));
     const record = readRecord();
     const category = cats.find((c) => c.id === record.category_id);
-    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(previewData({ id: b?.id, record, category, place, photos: withText, sample: b?.is_sample }))); }
+    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(previewData({ id: b?.id, record, category, place, photos: withText, sample: b?.is_sample, today }))); }
     catch { e.preventDefault(); toast('Your browser blocked the preview. Allow this site to store data, then try again.', 'error'); }
   });
 
-  // Also watched: the town, and a photo description that is still being typed (it saves when you leave the field)
-  watchForm(form, () => `${place?.id ?? ''} ${town.input.value} ${[...el.querySelectorAll('[data-alt]')].some((i) => i.value !== i.defaultValue)}`);
+  // Also watched: the town, the prices, and a photo description that is still being typed (it saves when you leave the field)
+  watchForm(form, () => `${place?.id ?? ''} ${town.input.value} ${JSON.stringify(prices.rows().filter((r) => r.name || r.price).map((r) => [r.name, r.price]))} ${prices.waiting()} ${[...el.querySelectorAll('[data-alt]')].some((i) => i.value !== i.defaultValue)}`);
   if (!b) return;
 
   $('#renew').addEventListener('click', async () => {
@@ -491,7 +561,13 @@ export default async function edit(el, { params, query, open }) {
     } catch (err) { toast(err.message, 'error'); }
   });
 
-  await photosManager($('#photos'), b, pkgs, (text, list) => { photos = list; el.querySelector('[data-note="photos"]').textContent = text; });
+  const noteVisits = (text) => { el.querySelector('[data-note="visits"]').textContent = text; };
+  visitsPanel($('#visits'), b, noteVisits);
+  await photosManager($('#photos'), b, pkgs, (text, list) => {
+    photos = list;
+    el.querySelector('[data-note="photos"]').textContent = text;
+    showMissing();
+  });
   if (!open && query?.get('part') === 'photos' && el.isConnected) {   // just created: photos are the next step
     $('#part-details').open = false;
     openPart(el, 'photos', { scroll: false });
@@ -504,6 +580,25 @@ async function saveAlt(input) {
   try { await mustChange(sb.from('business_photos').update({ alt_text: input.value.trim() || null }).eq('id', input.dataset.alt)); }
   catch (err) { input.defaultValue = before; throw err; }
 }
+
+/** Uploads a prepared photo; gives back the columns of its row. If it fails halfway, nothing is left behind. */
+async function uploadPhoto(businessId, prepared) {
+  const key = crypto.randomUUID();
+  const paths = [`${businessId}/${key}.${prepared.ext}`, `${businessId}/${key}-thumb.${prepared.ext}`];
+  const bucket = sb.storage.from(config.supabase.photoBucket);
+  try {
+    for (const [i, { blob }] of [prepared.large, prepared.thumb].entries()) {
+      const { error } = await bucket.upload(paths[i], blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
+      if (error) throw new Error(error.message);
+    }
+  } catch (err) { await removePhotoFiles(paths).catch(() => {}); throw err; }
+  return { storage_path: paths[0], thumb_path: paths[1], width: prepared.large.width, height: prepared.large.height };
+}
+
+// Photos added or cropped since this page was opened: photo id -> { file: the picture as it was, cut: how it is
+// cropped now (crop.js), path: the saved file this belongs to }. Cropping again starts from that, not from the
+// smaller saved copy: the result stays sharp, and a crop can be undone.
+const originals = new Map();
 
 // The photo list on the screen. Saving draws the page again, so an upload that is still running then ends in a new list.
 let shown = null;   // { id, load }
@@ -544,6 +639,7 @@ async function photosManager(box, b, pkgs, onCount) {
           <button type="button" class="btn btn-ghost btn-small" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move photo ${i + 1} up">↑</button>
           <button type="button" class="btn btn-ghost btn-small" data-move="${i}" data-dir="1" ${i === photos.length - 1 ? 'disabled' : ''} aria-label="Move photo ${i + 1} down">↓</button>
           ${i > 0 ? html`<button type="button" class="btn btn-soft btn-small" data-cover="${i}">Make cover<span class="sr-only">: photo ${i + 1}</span></button>` : ''}
+          <button type="button" class="btn btn-ghost btn-small" data-crop="${ph.id}">${icon('crop')}Crop or rotate<span class="sr-only"> photo ${i + 1}</span></button>
           <button type="button" class="btn btn-danger btn-small" data-del="${ph.id}">Delete<span class="sr-only"> photo ${i + 1}</span></button>
         </div>
       </div></li>`)}</ul>` : html`<p class="muted">No photos yet.</p>`}
@@ -601,6 +697,42 @@ async function photosManager(box, b, pkgs, onCount) {
     } catch (err) { toast(err.message, 'error'); }
   }));
 
+  box.querySelectorAll('[data-crop]').forEach((btn) => btn.addEventListener('click', async () => {
+    const ph = photos.find((x) => x.id === btn.dataset.crop);
+    busy(btn, true, 'Opening…');
+    try {
+      const kept = originals.get(ph.id);
+      let file; let cut; let source;
+      if (kept?.path === ph.storage_path) {   // (another tab may have changed the photo)
+        try { source = await decode(kept.file, 'Photo'); ({ file, cut } = kept); }
+        catch { originals.delete(ph.id); }    // the file on this computer was moved or deleted: use the saved copy
+      }
+      if (!source) {
+        const { data, error } = await sb.storage.from(config.supabase.photoBucket).download(ph.storage_path);
+        if (error) throw new Error('The photo could not be opened. Check your internet connection, then try again.');
+        file = data;
+        source = await decode(file, 'Photo');
+      }
+      const result = await cropDialog(source, cut);
+      if (!result) return;
+      busy(btn, false); busy(btn, true);
+      list.inert = true;
+      const files = await uploadPhoto(b.id, await preparePicture(result.canvas));
+      try { await mustChange(sb.from('business_photos').update(files).eq('id', ph.id)); }
+      catch (err) { await removePhotoFiles([files.storage_path, files.thumb_path]).catch(() => {}); throw err; }
+      originals.set(ph.id, { file, cut: result.cut, path: files.storage_path });
+      // The new one is in place; the old files are of no use any more
+      await removePhotoFiles([ph.storage_path, ph.thumb_path]).catch((err) => console.error(err));
+      toast('Photo saved.');
+      await reload();
+      box.querySelector(`[data-crop="${ph.id}"]`)?.focus({ preventScroll: true });
+    } catch (err) { toast(err.message, 'error'); } finally {
+      if (btn.isConnected) { mount(btn, html`${icon('crop')}Crop or rotate<span class="sr-only"> photo ${photos.indexOf(ph) + 1}</span>`); btn.disabled = false; list.inert = false;
+        if (document.activeElement === document.body) btn.focus({ preventScroll: true });   // it was off while the dialog was open
+      }
+    }
+  }));
+
   const input = box.querySelector('#photo-input');
   if (!input) return;
   input.addEventListener('change', async () => {
@@ -612,27 +744,14 @@ async function photosManager(box, b, pkgs, onCount) {
     let done = 0;
     for (const file of files.slice(0, left)) {
       status.textContent = `Resizing and uploading ${file.name}… (${done + 1} of ${Math.min(files.length, left)})`;
-      const uploaded = [];
       try {
-        const prepared = await preparePhoto(file);
-        const key = crypto.randomUUID();
-        const bigPath = `${b.id}/${key}.${prepared.ext}`;
-        const thumbPath = `${b.id}/${key}-thumb.${prepared.ext}`;
-        const bucket = sb.storage.from(config.supabase.photoBucket);
-        for (const [path, part] of [[bigPath, prepared.large], [thumbPath, prepared.thumb]]) {
-          const { error } = await bucket.upload(path, part.blob, { contentType: part.blob.type, cacheControl: '31536000', upsert: false });
-          if (error) throw new Error(error.message);
-          uploaded.push(path);
-        }
-        await must(sb.from('business_photos').insert({
-          business_id: b.id, storage_path: bigPath, thumb_path: thumbPath,
-          width: prepared.large.width, height: prepared.large.height, sort_order: order,
-        }));
+        const files = await uploadPhoto(b.id, await preparePhoto(file));
+        let added;
+        try { added = await must(sb.from('business_photos').insert({ business_id: b.id, ...files, sort_order: order }).select('id').single()); }
+        catch (err) { await removePhotoFiles([files.storage_path, files.thumb_path]).catch(() => {}); throw err; }
+        originals.set(added.id, { file, path: files.storage_path });
         order += 1; done += 1;
-      } catch (err) {
-        await removePhotoFiles(uploaded).catch(() => {});
-        toast(err.message, 'error');
-      }
+      } catch (err) { toast(err.message, 'error'); }
     }
     if (done) toast(`${done} photo(s) added.`);
     reload();

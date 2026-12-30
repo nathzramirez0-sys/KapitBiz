@@ -39,7 +39,7 @@ export default {
     howItWorks: 'How it works',
     about: 'About',
     tabHowItWorks: 'How it works',   // the same two in the phone menu, where space is tight
-    tabAbout: 'About',
+    saved: 'Saved',
     faq: 'FAQ',
     listYourBusiness: 'List your business',
   },
@@ -52,6 +52,9 @@ export default {
     clear: 'Clear filters',
     featured: 'Featured',
     sample: 'Sample',
+    new: 'New',
+    kmAway: '{km} km away',
+    underKm: 'Less than 1 km away',
     city: 'City',
     municipality: 'Municipality',
     listings: '{count} listings',
@@ -77,6 +80,11 @@ export default {
     placesOne: '1 place found. Use the down arrow key to choose it.',
     hasListings: '{count} listed',
     kind: { region: 'Region', province: 'Province', city: 'City / Municipality' },
+    // Suggestions under "What are you looking for?"
+    category: 'Category',
+    service: 'Search for this',
+    found: '{count} suggestions. Use the up and down arrow keys to choose one.',
+    foundOne: '1 suggestion. Use the down arrow key to choose it.',
   },
 
   // Short labels for the category strip in the directory. New categories show their full name.
@@ -155,6 +163,28 @@ export default {
     sortRelevance: 'Best match',
     sortName: 'Name (A–Z)',
     sortNewest: 'Newest',
+    sortNear: 'Nearest first',
+    nearMe: 'Near me',
+    nearOff: 'Show places without a map location',
+    nearFinding: 'Finding where you are…',
+    nearNote: 'Nearest first, in a straight line. Only businesses with a map location are here. Your exact position stays on your device.',
+    nearDenied: 'Your browser did not share where you are. Allow location for this site in your browser settings, then try again, or choose a place above.',
+    nearFailed: 'We could not find where you are. Try again, or choose a place above.',
+    emptyNear: 'Near me only shows businesses with a map location, and none of them match.',
+    viewLabel: 'Show the results as',
+    list: 'List',
+    map: 'Map',
+    mapLabel: 'Map of the results',
+    mapCount: '{shown} of {total} businesses on the map',
+    mapHint: 'Tap a pin to see the business.',
+    mapFirst: 'Only the first {count} are shown. Choose a place or a category to see the rest.',
+    mapMissing: '{count} more have no map location yet; you can see them in the list.',
+    mapMissingNear: '{count} more have no map location yet; turn off Near me to see them in the list.',
+    pinMany: '{count} businesses close together',
+    emptyMapTitle: 'None of these are on the map yet',
+    emptyMapText: 'You can still see them in the list.',
+    emptyMapNear: 'Turn off Near me to see them in the list.',
+    showList: 'Show the list',
     openNow: 'Open now',
     anyCategory: 'All categories',
     activeFilters: 'Active filters',
@@ -233,6 +263,11 @@ export default {
     previewShare: 'Preview only',
     aboutTitle: 'About',
     servicesTitle: 'Services and tags',
+    noticeLabel: 'From the business',
+    pricesTitle: 'Prices',
+    pricesAsk: 'Ask',
+    pricesMore: 'Show all {count} prices',
+    pricesNote: 'Prices can change. Ask the business to be sure.',
     addressTitle: 'Address',
     photosTitle: 'Photos',
     swipeHint: '{count} photos · tap to enlarge, swipe for more',
@@ -262,6 +297,22 @@ export default {
     relatedEyebrow: 'Keep exploring',
     relatedTitle: 'More to explore',
     relatedLink: 'Browse the directory',
+  },
+
+  saved: {
+    title: 'Saved businesses',
+    lead: 'The ones you tapped the heart on. The list is kept only on this device, in this browser.',
+    save: 'Save {name}',
+    off: 'Save',
+    on: 'Saved',
+    emptyTitle: 'Nothing saved yet',
+    emptyText: 'Tap the heart on a business to find it here again.',
+    gone: '{count} businesses you saved are not listed right now.',
+    goneOne: '1 business you saved is not listed right now.',
+    forget: 'Remove from my list',
+  },
+  map: {
+    off: 'The map could not load. Check your internet connection.',
   },
 
   photos: {
@@ -329,6 +380,10 @@ export default {
     rights: '© {year} {brand}. All rights reserved.',
     terms: 'Terms',
     privacy: 'Privacy',
+    look: 'Colors',
+    lookAuto: 'Auto',
+    lookLight: 'Light',
+    lookDark: 'Dark',
   },
 
   notFound: {
@@ -463,7 +518,7 @@ export default {
       description: 'How {brand} handles personal information, and your rights under the Data Privacy Act.',
       lead: 'What we collect, how we use it, and your rights under the Data Privacy Act.',
       html: `
-        <p>Last updated: 28 December 2026</p>
+        <p>Last updated: 30 December 2026</p>
         <p>This policy explains what personal information {brand} collects, why, and your rights under the Data Privacy Act of 2012 (Republic Act No. 10173).</p>
         <h2>1. Who is responsible</h2>
         <p>{brand} is run by {owner}, based in {address}. {owner} decides how personal information on {brand} is used and also acts as our Data Protection Officer. Contact: {email} or {phone}.</p>
@@ -471,8 +526,10 @@ export default {
         <ul>
           <li>You can search and read listings without an account. We do not ask for your name or contact details.</li>
           <li>We do not use advertising or tracking tools, and we never sell information.</li>
-          <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab. If you change the language, your browser also remembers that choice until you clear your browsing data.</li>
-          <li>Some business pages show a map. Your browser gets the map pictures straight from OpenStreetMap (run by the OpenStreetMap Foundation), which can then see your IP address and that you came from {brand}.</li>
+          <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab. If you change the language or the colors, or save a business with the heart, your browser also remembers that until you clear your browsing data. The list of businesses you saved is kept in your browser, not by us: when you open Saved, your browser sends us only their listing numbers, so the page can show them.</li>
+          <li>We count how many times each business page is opened and how many times its buttons, such as Call or Map, are tapped. We keep only a total per business and per day, not who you are, your IP address or your device, and we share these totals with the owner of that business.</li>
+          <li>If you tap Near me, your browser first asks for your permission. Your exact position stays on your device. We get only a rounded one, to about one kilometer, to find the closest businesses, and we do not keep it. Once you have allowed it, a Directory page that opens with Near me already on (a reload, a bookmark or a link) uses your position in the same way without asking again.</li>
+          <li>Some business pages and the map in the Directory show map pictures. Your browser gets them straight from OpenStreetMap (run by the OpenStreetMap Foundation), which can then see your IP address and that you came from {brand}. If you use Near me on the map, the pictures are of the area around you, so they can also tell roughly where you are.</li>
           <li>Our hosting provider (Cloudflare) and database provider (Supabase) handle technical information such as your IP address, browser type and the pages you open, to deliver the site and protect it from abuse. Cloudflare may set a cookie for that purpose.</li>
           <li>When you tap Call, Messenger, WhatsApp, Map or a business's website, you leave {brand}. What you send there goes to the business or to that service (such as Meta or Google), not to us.</li>
           <li>If you message, call or email us, we use your name, contact details and message only to help you.</li>
@@ -480,7 +537,7 @@ export default {
         <h2>3. If you list a business</h2>
         <p><strong>What we collect</strong></p>
         <ul>
-          <li>Business details you ask us to publish: name, category, address and map location, phone, Messenger, WhatsApp, email, Facebook page, website, opening hours, description, services and photos.</li>
+          <li>Business details you ask us to publish: name, category, address and map location, phone, Messenger, WhatsApp, email, Facebook page, website, opening hours, description, services, price list, notices and photos.</li>
           <li>Private details we never publish: the owner's or contact person's name, phone, Messenger and email, notes about your listing, your consent to publish with its date and proof (your signed form or message), and payment records (amount, date, method and reference number).</li>
         </ul>
         <p><strong>Why we use it</strong></p>

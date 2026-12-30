@@ -1,20 +1,26 @@
 // Business directory (/directory and /search).
 // Light page header with the search (what + where), the sticky category strip as the category
 // filter, then the results: count (aria-live), sort, removable filter chips, cards and "Load more".
-// Every filter lives in the URL (?q=, ?category=, ?city=, ?province=, ?region=, ?open=1, ?sort=), so any
-// view can be shared, and links from other pages (home, place pages, business tags) keep working.
+// Every filter lives in the URL (?q=, ?category=, ?city=, ?province=, ?region=, ?open=1, ?sort=, ?near=1,
+// ?view=map), so any view can be shared, and links from other pages (home, place pages, business tags) keep
+// working. The visitor's position is never in it (lib/near.js).
 import { html, mount } from '../lib/html.js';
 import { rpc, select, getCategories, getRegions, getProvinces } from '../lib/api.js';
 import { setPage } from '../lib/seo.js';
-import { setQuery } from '../lib/router.js';
+import { setQuery, navigate } from '../lib/router.js';
+import { canLocate, findMe, findMeQuietly } from '../lib/near.js';
+import { byDistance, roundSpot } from '../lib/distance.js';
 import { t, td } from '../i18n/index.js';
 import { showResults, resultsPlaceholder } from '../components/results.js';
 import { placeSearch } from '../components/place-search.js';
+import { whatSearch } from '../components/what-search.js';
 import { categoryLook } from '../components/categories.js';
+import { scrollArrows } from '../components/scroll-arrows.js';
 import { icon } from '../components/icons.js';
 import { emptyState, errorState } from '../components/layout.js';
 
-const SORTS = [['relevance', 'directory.sortRelevance'], ['name', 'directory.sortName'], ['newest', 'directory.sortNewest']];
+const SORTS = [['relevance', 'directory.sortRelevance'], ['name', 'directory.sortName'], ['newest', 'directory.sortNewest'],
+  ...(canLocate() ? [['distance', 'directory.sortNear']] : [])];   // = the "Near me" button
 
 export async function directoryPage({ query, signal }) {
   // The category strip is the category filter here (app.js turns on html.has-catbar for this route)
@@ -24,8 +30,10 @@ export async function directoryPage({ query, signal }) {
   const state = {
     q: (query.get('q') || '').trim(),
     category: query.get('category') || '',
-    sort: SORTS.some(([v]) => v === sortParam) ? sortParam : 'relevance',
+    sort: query.get('near') === '1' && canLocate() ? 'distance'
+      : SORTS.some(([v]) => v === sortParam && v !== 'distance') ? sortParam : 'relevance',
     open: query.get('open') === '1', // only businesses open right now (Philippine time)
+    view: query.get('view') === 'map' ? 'map' : 'list',
     place: null, // { kind: 'city' | 'province' | 'region', id, name, area_slug }
   };
 
@@ -39,11 +47,7 @@ export async function directoryPage({ query, signal }) {
           <form class="dir-search" id="dir-search" role="search" aria-label="${t('directory.searchLabel')}">
             <div class="dir-search__field">
               ${icon('search')}
-              <div class="dir-search__text">
-                <label class="dir-search__label" for="dir-q">${t('search.whatLabel')}</label>
-                <input class="dir-search__input" id="dir-q" name="q" type="search" value="${state.q}"
-                  placeholder="${t('search.whatPlaceholder')}" autocomplete="off" enterkeyhint="search">
-              </div>
+              <div class="dir-search__text" id="dir-what"></div>
             </div>
             <div class="dir-search__field">
               ${icon('map-pin')}
@@ -66,30 +70,53 @@ export async function directoryPage({ query, signal }) {
             <p class="dir-count" id="dir-count" aria-live="polite" tabindex="-1">${t('a11y.loading')}</p>
             <ul class="list-reset dir-active" id="dir-active" aria-label="${t('directory.activeFilters')}" hidden></ul>
           </div>
-          <button class="dir-open" id="dir-open" type="button" aria-pressed="${state.open}">${t('directory.openNow')}</button>
-          <div class="dir-sort">
-            <label class="dir-sort__label" for="dir-sort">${t('directory.sort')}</label>
-            <select class="input dir-sort__select" id="dir-sort">
-              ${SORTS.map(([v, key]) => html`<option value="${v}" ${v === state.sort ? 'selected' : ''}>${t(key)}</option>`)}
-            </select>
+          <div class="dir-tools">
+            <div class="dir-view" role="group" aria-label="${t('directory.viewLabel')}">
+              ${[['list', 'layout-grid'], ['map', 'map']].map(([v, ic]) => html`<button type="button" data-view="${v}" aria-pressed="${v === state.view}">${icon(ic)}<span>${t(`directory.${v}`)}</span></button>`)}
+            </div>
+            <button class="dir-open" id="dir-open" type="button" aria-pressed="${state.open}">${t('directory.openNow')}</button>
+            ${canLocate() ? html`<button class="dir-open dir-near" id="dir-near" type="button" aria-pressed="${state.sort === 'distance'}">${icon('locate')}${t('directory.nearMe')}</button>` : ''}
+            <div class="dir-sort${state.sort === 'relevance' ? '' : ' is-set'}">
+              ${icon('arrow-up-down')}
+              <label class="dir-sort__label" for="dir-sort">${t('directory.sort')}</label>
+              <select class="input dir-sort__select" id="dir-sort">
+                ${SORTS.map(([v, key]) => html`<option value="${v}" ${v === state.sort ? 'selected' : ''}>${t(key)}</option>`)}
+              </select>
+            </div>
           </div>
         </div>
-        <div class="dir-results__list" id="results">${resultsPlaceholder()}</div>
+        <p class="dir-note" id="dir-note" role="status"></p>
+        <div class="dir-results__list" id="results"${state.view === 'map' ? html` hidden` : ''}>${resultsPlaceholder()}</div>
+        <div class="dir-map" id="dir-map"${state.view === 'list' ? html` hidden` : ''}></div>
       </section>
     </div>`);
 
   const $ = (sel) => main.querySelector(sel);
   const form = $('#dir-search');
-  const qInput = $('#dir-q');
   const placeMsg = $('#dir-place-msg');
   const catList = $('#dir-cats');
+  scrollArrows(catList, { signal });
   const countEl = $('#dir-count');
   const chipList = $('#dir-active');
   const sortSel = $('#dir-sort');
   const openBtn = $('#dir-open');
+  const nearBtn = $('#dir-near');
+  const note = $('#dir-note');
   const resultsEl = $('#results');
+  const mapEl = $('#dir-map');
   const section = $('.dir-results');
   const catbar = $('.dir-catbar');
+
+  const what = whatSearch($('#dir-what'), {
+    id: 'dir-q', value: state.q, labelClass: 'dir-search__label', inputClass: 'dir-search__input',
+    onChoose: (s) => {
+      if (s.kind === 'business') { navigate(`/b/${encodeURIComponent(s.slug)}`); return; }
+      if (s.kind === 'category') state.category = s.slug;
+      state.q = qInput.value.trim();
+      run();
+    },
+  });
+  const qInput = what.input;
 
   const place = placeSearch($('#dir-place'), {
     labelClass: 'dir-search__label',
@@ -100,7 +127,7 @@ export async function directoryPage({ query, signal }) {
       if (!p) return; // an emptied field applies on Search
       state.place = p;
       state.q = qInput.value.trim();
-      run();
+      if (ready) run();
     },
   });
 
@@ -112,7 +139,9 @@ export async function directoryPage({ query, signal }) {
     if (s.category) p.set('category', s.category);
     if (s.place) p.set(s.place.kind, s.place.kind === 'city' ? String(s.place.id) : s.place.area_slug);
     if (s.open) p.set('open', '1');
-    if (s.sort !== 'relevance') p.set('sort', s.sort);
+    if (s.sort === 'distance') p.set('near', '1');
+    else if (s.sort !== 'relevance') p.set('sort', s.sort);
+    if (s.view === 'map') p.set('view', 'map');
     return p;
   };
   const urlFor = (over) => { const p = params(over).toString(); return `${location.pathname}${p ? `?${p}` : ''}`; };
@@ -146,7 +175,46 @@ export async function directoryPage({ query, signal }) {
   // ---- Open now and the sort work right away: a choice made while the lists below still load is
   // used by the first search ----
   let ready = false;
-  sortSel.addEventListener('change', () => { state.sort = sortSel.value; if (ready) run(); });
+  let spot = null;     // where the visitor is, once they asked for "Near me"
+  let looking = 0;     // the number of the question that is still open
+  let asked = 0;
+  let problem = '';    // why Near me did not work, when that was before the first search
+  const stopLooking = () => { looking = 0; nearBtn?.removeAttribute('aria-busy'); };
+  /** Near me: ask the browser where we are, then sort by distance. Without an answer nothing changes. */
+  async function nearMe() {
+    const mine = looking = asked += 1;
+    nearBtn.setAttribute('aria-busy', 'true');
+    note.textContent = t('directory.nearFinding');
+    let here; let failed;
+    try { here = await findMe(); } catch (err) { failed = err.code === 1 ? 'directory.nearDenied' : 'directory.nearFailed'; }
+    if (signal.aborted || looking !== mine) return;   // something else was chosen in the meantime
+    stopLooking();
+    if (failed) {
+      sortSel.value = state.sort;
+      note.textContent = t(failed);
+      if (!ready) problem = failed;
+      return;
+    }
+    spot = here;
+    state.sort = 'distance';
+    if (ready) run(); else showSort();
+  }
+  const showSort = () => {
+    const near = state.sort === 'distance';
+    sortSel.value = state.sort;
+    $('.dir-sort').classList.toggle('is-set', !['relevance', 'distance'].includes(state.sort));
+    nearBtn?.setAttribute('aria-pressed', String(near));
+    if (!looking) note.textContent = near ? t('directory.nearNote') : problem && t(problem);
+  };
+  const setSort = (sort) => {
+    if (sort === 'distance') { nearMe(); return; }
+    stopLooking();
+    problem = '';
+    state.sort = sort;
+    if (ready) run(); else showSort();
+  };
+  sortSel.addEventListener('change', () => setSort(sortSel.value));
+  nearBtn?.addEventListener('click', () => setSort(looking ? state.sort : state.sort === 'distance' ? 'relevance' : 'distance'));
   openBtn.addEventListener('click', () => {
     state.open = !state.open;
     openBtn.setAttribute('aria-pressed', String(state.open));
@@ -155,6 +223,7 @@ export async function directoryPage({ query, signal }) {
 
   // ---- Lists the filters need (cached for the session after the first visit) ----
   let cats; let regions; let provinces;
+  const quietly = state.sort === 'distance' ? findMeQuietly() : null;   // opened with ?near=1
   try {
     [cats, regions, provinces] = await Promise.all([getCategories(), getRegions(), getProvinces()]);
   } catch (err) {
@@ -172,7 +241,8 @@ export async function directoryPage({ query, signal }) {
   if (cityId) {
     try {
       const [loc] = await select('locations', `select=id,name,slug,area_slug&id=eq.${cityId}`, { signal });
-      if (loc) state.place = { kind: 'city', id: loc.id, name: loc.name, area_slug: loc.area_slug, slug: loc.slug };
+      // (a place chosen while this was loading wins)
+      if (loc && !state.place) state.place = { kind: 'city', id: loc.id, name: loc.name, area_slug: loc.area_slug, slug: loc.slug };
     } catch (err) {
       if (signal.aborted) return;
       console.error(err);
@@ -209,13 +279,15 @@ export async function directoryPage({ query, signal }) {
     const popular = t('home.popular');
     const filtered = activeCount() > 0;
     const widen = state.q && (state.place || state.category);
-    const [title, text] = state.open ? ['directory.emptyOpenTitle', 'directory.emptyOpenText']
+    const near = state.sort === 'distance';
+    const [title, text] = near ? ['directory.emptyTitle', 'directory.emptyNear'] : state.open ? ['directory.emptyOpenTitle', 'directory.emptyOpenText']
       : ['directory.emptyTitle', filtered ? 'directory.emptyText' : 'directory.emptyAll'];
     return emptyState(t(title), t(text), html`
-      ${filtered ? html`<div class="dir-empty__actions">
+      ${filtered || near ? html`<div class="dir-empty__actions">
+        ${near ? html`<button class="btn btn--dark" type="button" data-remove="near">${icon('layout-grid')}${t('directory.nearOff')}</button>` : ''}
         ${state.open ? html`<button class="btn btn--dark" type="button" data-remove="open">${icon('clock')}${t('directory.showClosed')}</button>` : ''}
         ${widen ? html`<button class="btn${state.open ? '' : ' btn--dark'}" type="button" data-remove="widen">${icon('search')}${t('directory.searchEverywhere', { q: state.q })}</button>` : ''}
-        <button class="btn" type="button" data-remove="all">${icon('x')}${t('common.clear')}</button>
+        ${filtered ? html`<button class="btn" type="button" data-remove="all">${icon('x')}${t('common.clear')}</button>` : ''}
       </div>` : ''}
       ${Array.isArray(popular) && popular.length ? html`<div class="dir-empty__popular">
         <p class="dir-empty__label" id="dir-popular-label">${t('directory.tryPopular')}</p>
@@ -228,7 +300,11 @@ export async function directoryPage({ query, signal }) {
 
   // ---- Run the search (each new run cancels the one still loading) ----
   let runCtl = null;
+  let map = null;   // components/results-map.js, once somebody opened the map
   async function run({ scroll = false } = {}) {
+    updateCats();
+    main.querySelectorAll('.dir-view [data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+    if (!ready) return;   // the first search uses what is chosen now
     runCtl?.abort();
     const ctl = new AbortController();
     runCtl = ctl;
@@ -236,27 +312,54 @@ export async function directoryPage({ query, signal }) {
     signal.addEventListener('abort', stop, { once: true });
 
     const q = params();
-    setQuery({ q: state.q, category: state.category, sort: q.get('sort'),
+    setQuery({ q: state.q, category: state.category, sort: q.get('sort'), near: q.get('near'), view: q.get('view'),
       city: q.get('city'), province: q.get('province'), region: q.get('region'), open: q.get('open') });
     openBtn.setAttribute('aria-pressed', String(state.open));
-    updateCats();
+    showSort();
+    problem = '';
+    const onMap = state.view === 'map';
+    resultsEl.hidden = onMap;
+    mapEl.hidden = !onMap;
+    $('.dir-sort').hidden = onMap;   // pins have no order
     renderChips();
     // A category picked in the stuck strip: bring the results count back into view under it
     if (scroll && section.getBoundingClientRect().top < catbar.getBoundingClientRect().bottom) section.scrollIntoView({ block: 'start' });
 
     const category = cats.find((c) => c.slug === state.category);
     const p = state.place;
-    await showResults(resultsEl, {
+    const near = state.sort === 'distance';
+    const about = near && roundSpot(spot);   // only this leaves the browser
+    const args = {
       p_q: state.q || null,
       p_region_id: p?.kind === 'region' ? p.id : null,
       p_province_id: p?.kind === 'province' ? p.id : null,
       p_location_id: p?.kind === 'city' ? p.id : null,
       p_category_id: category?.id ?? null,
       p_sort: state.sort,
-      ...(state.open && { p_open_now: true }),   // sent only when on: needs database update 006
-    }, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView(),
-      emptyTitle: t(state.open ? 'directory.emptyOpenTitle' : 'directory.emptyTitle') });
+      ...(state.open && { p_open_now: true }),
+      ...(near && { p_lat: about.lat, p_lng: about.lng }),
+    };
+    if (onMap) await showOnMap(args, ctl.signal);
+    else await showResults(resultsEl, args, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView(),
+      emptyTitle: t(state.open && !near ? 'directory.emptyOpenTitle' : 'directory.emptyTitle'),
+      ...(near && { pageSize: 60, arrange: (rows) => byDistance(rows, spot) }) });
     signal.removeEventListener('abort', stop);
+  }
+  async function showOnMap(args, stopped) {
+    if (!map) {
+      countEl.textContent = t('a11y.loading');
+      try { map ??= (await import('../components/results-map.js')).resultsMap(mapEl, { signal }); }
+      catch (err) {
+        if (stopped.aborted) return;
+        console.error(err);
+        countEl.textContent = '';
+        mount(mapEl, errorState('map-load'));
+        $('#map-load').addEventListener('click', () => location.reload());   // a failed import is not tried again
+        return;
+      }
+      if (stopped.aborted) return;
+    }
+    await map.show(args, { signal: stopped, count: countEl, spot: state.sort === 'distance' ? spot : null, empty: emptyView() });
   }
 
   // ---- Search form: a typed place that was not picked from the list uses the best match ----
@@ -268,6 +371,7 @@ export async function directoryPage({ query, signal }) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearPlaceMsg();
+    what.close();
     place.close();
     const typed = place.input.value.trim();
     let chosen = place.value;
@@ -306,6 +410,12 @@ export async function directoryPage({ query, signal }) {
 
   // ---- Removing filters: chips, "Clear filters", and the buttons in the empty state ----
   main.querySelector('.dir-results').addEventListener('click', (e) => {
+    const view = e.target.closest('button[data-view]')?.dataset.view;
+    if (view && view !== state.view) {
+      state.view = view;
+      run();
+      if (!e.target.closest('.dir-view')) $(`.dir-view [data-view="${view}"]`).focus();   // that button is gone
+    }
     const b = e.target.closest('button[data-remove]');
     if (!b) return;
     const what = b.dataset.remove;
@@ -315,6 +425,7 @@ export async function directoryPage({ query, signal }) {
     if (what === 'place' || what === 'all' || what === 'widen') { state.place = null; place.clear(); clearPlaceMsg(); }
     if (what === 'category' || what === 'all' || what === 'widen') state.category = '';
     if (what === 'open' || what === 'all') state.open = false;
+    if (what === 'near') state.sort = 'relevance';
     run();
     // the button is gone: keep focus nearby (the next chip, or the results count)
     const buttons = [...chipList.querySelectorAll('button')];
@@ -323,6 +434,13 @@ export async function directoryPage({ query, signal }) {
 
   renderCats(cats);
   revealActiveCat();
+  if (quietly) {
+    if (state.sort === 'distance') note.textContent = t('directory.nearFinding');
+    const here = await quietly;
+    if (signal.aborted) return;
+    spot ??= here;
+    if (state.sort === 'distance' && !spot) state.sort = 'relevance';   // a shared link: only the button may ask
+  }
   ready = true;
   await run();
 }

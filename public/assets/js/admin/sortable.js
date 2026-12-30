@@ -1,6 +1,6 @@
 // Dragging the items of a list into another order (the photos of a listing), with a mouse, a finger or
 // a pen. Only the handle ([data-grip]) starts a drag, so a finger anywhere else still scrolls the page.
-// Keyboard and screen readers use the buttons next to it instead.
+// Keyboard and screen readers use something else: the buttons next to it (photos), or arrow keys on it (prices).
 
 /** The list with the item at `from` moved to place `to`. */
 export function moved(list, from, to) {

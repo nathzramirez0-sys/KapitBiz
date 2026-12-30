@@ -1,0 +1,34 @@
+/* The map you can move (components/tile-map.js): the Directory's map and the admin's "Pick on the map".
+   The pictures themselves stay light in dark mode: they are easier to read that way. */
+.tmap {
+  position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; overflow: clip; border-radius: inherit;
+  background: #E4ECEB; color: #12202B; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.tmap.is-moving { cursor: grabbing; }
+.tmap:focus-visible { outline-offset: -3px; }
+.tmap__tiles, .tmap__pins { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.tmap__layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tmap__layer img { position: absolute; width: 256px; max-width: none; height: 256px; pointer-events: none; }
+.tmap__pin {
+  position: absolute; display: grid; place-items: center; width: 34px; height: 34px; margin: -42px 0 0 -17px; padding: 0;
+  border: 2px solid #fff; border-radius: 50% 50% 50% 0; background: #0B6B74; color: #fff; font: 700 13px/1 var(--font, sans-serif);
+  transform: rotate(-45deg); box-shadow: 0 1px 2px rgba(8, 12, 23, .35), 0 8px 18px -4px rgba(8, 12, 23, .45); cursor: pointer;
+}
+.tmap__pin::before { content: ""; position: absolute; inset: -5px; }   /* 44px to tap */
+.tmap__pin .i { width: 18px; height: 18px; transform: rotate(45deg); }
+.tmap__pin--many { width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: #084F56; transform: none; }
+.tmap__pin--many::before { inset: -3px; }
+.tmap__pin:hover, .tmap__pin:focus-visible, .tmap__pin.is-on { z-index: 2; background: #B45309; }
+.tmap__pin:focus-visible { outline: 3px solid #12202B; outline-offset: 2px; }
+span.tmap__pin { cursor: inherit; pointer-events: none; }
+.tmap__me { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid #fff; border-radius: 50%; background: #1D63D8; box-shadow: 0 0 0 7px rgba(29, 99, 216, .22), 0 1px 3px rgba(8, 12, 23, .5); pointer-events: none; }
+.tmap__zoom { position: absolute; z-index: 3; top: 10px; right: 10px; display: grid; overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(8, 12, 23, .3), 0 6px 16px -6px rgba(8, 12, 23, .4); }
+.tmap__zoom button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #12202B; cursor: pointer; }
+.tmap__zoom button + button { border-top: 1px solid #E1E7EA; }
+.tmap__zoom button:hover { background: #E5F2F2; }
+.tmap__zoom button:focus-visible { outline: 3px solid #0B6B74; outline-offset: -3px; }
+.tmap__zoom button[aria-disabled="true"] { background: none; opacity: .4; cursor: default; }
+.tmap__credit { position: absolute; z-index: 3; right: 0; bottom: 0; padding: 3px 8px; border-top-left-radius: 8px; background: rgba(255, 255, 255, .88); color: #44515E; font-size: 11px; line-height: 1.4; text-decoration: none; }
+.tmap__credit:hover { color: #084F56; text-decoration: underline; }
+.tmap__off { position: absolute; z-index: 1; left: 50%; top: 50%; width: min(300px, 80%); margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff; text-align: center; transform: translate(-50%, -50%); }
+.tmap__off[hidden] { display: none; }

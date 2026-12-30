@@ -43,7 +43,7 @@ const check = (ok, name, detail = '') => {
 const live = await call('POST', '/rest/v1/rpc/search_businesses', { p_limit: 5 });
 check(live.status === 200 && Array.isArray(live.data), 'visitors can search live listings', `HTTP ${live.status}, ${live.data?.length ?? 0} rows`);
 
-for (const t of ['business_private', 'payments', 'admins']) {
+for (const t of ['business_private', 'payments', 'admins', 'listing_stats']) {
   const r = await call('GET', `/rest/v1/${t}?select=*&limit=5`);
   check(denied(r), `visitors cannot read ${t}`, `HTTP ${r.status}`);
 }
@@ -80,9 +80,10 @@ const rows = {
   businesses: { slug: 'security-test', name: 'Security test', category_id: -1, location_id: -1 },
   business_private: { business_id: NOBODY }, payments: { business_id: NOBODY, business_name: 'x', amount_php: 0, method: 'cash' },
   business_photos: { business_id: NOBODY, storage_path: 'x' }, admins: { user_id: NOBODY },
+  listing_stats: { business_id: NOBODY, kind: 'view', n: 1 },
   packages: { id: -1, code: '!', name: 'x' }, categories: { id: -1, slug: '!', name: 'x' }, locations: { id: -1, region_id: -1 },
 };
-const keyOf = { business_private: 'business_id', admins: 'user_id' };
+const keyOf = { business_private: 'business_id', admins: 'user_id', listing_stats: 'business_id' };
 const wrote = { add: [], edit: [], delete: [] };
 for (const [t, row] of Object.entries(rows)) {
   const nobody = ['packages', 'categories', 'locations'].includes(t) ? -1 : NOBODY;
@@ -94,7 +95,13 @@ for (const [t, row] of Object.entries(rows)) {
 for (const [verb, tables] of Object.entries(wrote)) check(!tables.length, `visitors cannot ${verb} anything (${Object.keys(rows).length} tables)`, tables.join(', '));
 
 const adm = await call('POST', '/rest/v1/rpc/admin_stats', {});
-check(adm.status >= 400, 'visitors cannot call admin functions', `HTTP ${adm.status}`);
+const seen = await call('POST', '/rest/v1/rpc/admin_listing_counts', {});
+const lacks = await call('GET', '/rest/v1/businesses?select=slug,missing_info&limit=1');
+check(adm.status >= 400 && refused(seen) && refused(lacks), 'visitors cannot call admin functions', `HTTP ${adm.status}, ${seen.status}, ${lacks.status}`);
+
+// The one thing a visitor can write is +1 on a live listing's count: aimed at nobody, it changes nothing
+const visit = await call('POST', '/rest/v1/rpc/count_visit', { p_business_id: NOBODY, p_kind: 'view' });
+check(visit.status === 204 || (visit.status === 200 && !visit.data), 'a visit to a listing that does not exist is ignored', `HTTP ${visit.status}`);
 
 // GET runs a function in a read-only transaction, so this could not delete anything even if it were allowed
 const wipe = await call('GET', '/rest/v1/rpc/admin_delete_sample_data');

@@ -8,12 +8,13 @@
 // through html`` (escaped); the slug in the link is URL-encoded.
 import { html } from '../lib/html.js';
 import { photoUrl } from '../lib/api.js';
-import { placeLabel } from '../lib/format.js';
+import { placeLabel, distanceText, isNew } from '../lib/format.js';
 import { openStatus, formatTime } from '../lib/hours.js';
 import { config } from '../config.js';
 import { t, td } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { categoryLook } from './categories.js';
+import { heart } from './heart.js';
 import { skLine, skBox } from './layout.js';
 
 const bizHref = (b) => `/b/${encodeURIComponent(b.slug)}`;
@@ -45,9 +46,13 @@ export function statusPill(hours, { glass = false, large = false, detail = false
     ? html`<span class="status__sep" aria-hidden="true">·</span><span class="status__sub">${sub}</span>` : ''}</span>`;
 }
 
-const locLine = (place) => (place
-  ? html`<span class="loc">${icon('map-pin')}<span>${place}</span></span>`
+/** km: only in a "Near me" search. */
+const locLine = (place, km = null) => (place
+  ? html`<span class="loc">${icon('map-pin')}<span>${place}${km == null ? '' : html` · <strong>${distanceText(km)}</strong>`}</span></span>`
   : '');
+
+/** Added in the last 14 days */
+export const newBadge = (b) => (isNew(b.created_at) ? html`<span class="badge badge--new">${t('common.new')}</span>` : '');
 
 function bizCard(b, { result = false } = {}) {
   const look = lookOf(b);
@@ -55,6 +60,7 @@ function bizCard(b, { result = false } = {}) {
   const place = placeLabel(b.location_name, b.province_name, b.region_name);
   const badges = [
     b.is_featured ? html`<span class="badge badge--featured">${icon('sparkles')}${t('common.featured')}</span>` : '',
+    newBadge(b),
     b.is_sample ? html`<span class="badge badge--glass">${icon('info')}${t('common.sample')}</span>` : '',
   ].filter(Boolean);
   const badgeRow = badges.length ? html`<div class="biz-card__badges">${badges}</div>` : '';
@@ -69,8 +75,9 @@ function bizCard(b, { result = false } = {}) {
         ${b.category_name ? html`<p class="biz-card__cat">${td(b.category_name)}</p>` : ''}
         <h3 class="biz-card__title"><a class="stretched-link" href="${bizHref(b)}">${b.name}</a></h3>
         ${b.short_description ? html`<p class="biz-card__desc">${b.short_description}</p>` : ''}
-        <div class="biz-card__foot">${locLine(place)}${statusPill(b.hours)}</div>
+        <div class="biz-card__foot">${locLine(place, b.km)}${statusPill(b.hours)}</div>
       </div>
+      ${heart(b)}
     </article>`;
 }
 
@@ -95,6 +102,7 @@ export function rowCard(b) {
     locLine(place),
     status,
     b.is_featured ? html`<span class="badge badge--featured">${icon('sparkles')}${t('common.featured')}</span>` : '',
+    newBadge(b),
     b.is_sample ? html`<span class="badge badge--sample">${icon('info')}${t('common.sample')}</span>` : '',
   ].filter(Boolean);
   return html`

@@ -59,6 +59,7 @@ KapitBiz/
 │   ├── migrations/005_remove_free_package.sql ← update for databases set up before it (see Step 2)
 │   ├── migrations/006_open_now_filter.sql ← update for databases set up before it (see Step 2)
 │   ├── migrations/007_reminders_two_step.sql ← update for databases set up before it (see Step 2)
+│   ├── migrations/008_sell_and_find.sql ← update for databases set up before it (see Step 2)
 │   ├── seed/002_locations.sql      ← all 1,642 cities/municipalities (PSGC)
 │   ├── seed/003_sample_data.sql    ← 20 SAMPLE businesses (delete before launch)
 │   ├── seed/delete_sample_data.sql
@@ -129,6 +130,8 @@ For each file:
 > **Set up your database before `006_open_now_filter.sql` existed?** Run it once the same way. It powers the **Open now** button in the Directory (and the "Open now" / "Closed now" labels on listing cards). New installs don't need it: file 1 already includes it.
 >
 > **Set up your database before `007_reminders_two_step.sql` existed?** Run it once the same way, before the website version that needs it goes live. It adds the "Reminded on" note for expiring listings, and makes the database ask for the code of two-step login. New installs don't need it.
+>
+> **Set up your database before `008_sell_and_find.sql` existed?** Run it once the same way, before the website version that needs it goes live. It adds the price list, the notice, the counts of views and taps, **Near me**, the map in the Directory and the saved list. It ends with a small table: every value should be `true`. New installs don't need it.
 
 > If file 2 is too big to paste, skip it for now. After Step 5, import `data/psgc/locations.csv` in **Admin → Locations → Re-import from CSV**, then run file 3.
 

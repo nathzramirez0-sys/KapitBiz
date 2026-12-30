@@ -9,6 +9,7 @@ import { navigate } from '../lib/router.js';
 import { placeLabel } from '../lib/format.js';
 import { config } from '../config.js';
 import { placeSearch } from '../components/place-search.js';
+import { whatSearch } from '../components/what-search.js';
 import { businessCard, rowCard, directoryRowCard, statusPill, statusDetail, businessCardSkeleton, rowCardSkeleton } from '../components/card.js';
 import { ISLANDS, islandOf } from '../lib/islands.js';
 import { categoryLook } from '../components/categories.js';
@@ -159,10 +160,7 @@ export async function homePage({ signal }) {
           <form class="search" role="search" id="home-search">
             <div class="search__field">
               ${icon('search')}
-              <div class="search__text">
-                <label class="search__label" for="home-q">${t('search.whatLabel')}</label>
-                <input class="search__input" id="home-q" name="q" type="search" placeholder="${t('search.whatPlaceholder')}" autocomplete="off" enterkeyhint="search">
-              </div>
+              <div class="search__text" id="home-what"></div>
             </div>
             <div class="search__field">
               ${icon('map-pin')}
@@ -242,21 +240,24 @@ export async function homePage({ signal }) {
 
   // ---- Search (same behaviour as before: a place alone opens its page) ----
   const place = placeSearch(main.querySelector('#home-place'), { labelClass: 'search__label', inputClass: 'search__input' });
-  main.querySelector('#home-search').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const q = main.querySelector('#home-q').value.trim();
+  const what = whatSearch(main.querySelector('#home-what'), { id: 'home-q', labelClass: 'search__label', inputClass: 'search__input',
+    onChoose: (s) => (s.kind === 'business' ? navigate(`/b/${encodeURIComponent(s.slug)}`) : search({ category: s.kind === 'category' ? s.slug : '' })) });
+  main.querySelector('#home-search').addEventListener('submit', (e) => { e.preventDefault(); what.close(); search(); });
+  function search({ category = '' } = {}) {
+    const q = what.input.value.trim();
     const p = place.value;
-    if (p && !q) {
+    if (p && !q && !category) {
       navigate(p.kind === 'city' ? `/${p.area_slug}/${p.slug}` : `/${p.area_slug}`);
       return;
     }
     const params = new URLSearchParams();
     if (q) params.set('q', q);
+    if (category) params.set('category', category);
     if (p?.kind === 'city') params.set('city', p.id);
     if (p?.kind === 'province') params.set('province', p.area_slug);
     if (p?.kind === 'region') params.set('region', p.area_slug);
     navigate(`/directory${params.toString() ? `?${params}` : ''}`);
-  });
+  }
 
   // Each section loads on its own; a failure shows a short message in that section only.
   const $ = (sel) => main.querySelector(sel);

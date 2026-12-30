@@ -44,12 +44,14 @@ const setCount = (el, text, { hidden = false } = {}) => {
  *           the count is drawn at the top of the container.
  *   keep    when the container already shows results, keep them (dimmed, aria-busy) until the
  *           new ones arrive, so the page does not jump when a filter changes
+ *   arrange (rows) => rows, the order of all results loaded so far (Near me puts them in exact order)
+ *   pageSize  how many to load at a time
  *   card    the card for one listing, as html`` (default: resultCard)
  */
-export async function showResults(container, args, { signal, empty, emptyTitle = t('directory.emptyTitle'), count = null, keep = false, card = resultCard } = {}) {
-  const pageSize = config.site.pageSize;
+export async function showResults(container, args, { signal, empty, emptyTitle = t('directory.emptyTitle'), count = null, keep = false, arrange = null, pageSize = config.site.pageSize, card = resultCard } = {}) {
   let offset = 0;
   let total = 0;
+  let loaded = [];
   let grid; let status; let more; let moreText; let countEl = count;
 
   const build = () => {
@@ -97,8 +99,14 @@ export async function showResults(container, args, { signal, empty, emptyTitle =
         grid.replaceChildren();
       }
       total = rows.length ? Number(rows[0].total_count) : (first ? 0 : offset);
-      const firstNew = grid.children.length;
-      append(grid, html`${rows.map((b) => html`<li>${card(b)}</li>`)}`);
+      const items = (list) => html`${list.map((b) => html`<li>${card(b)}</li>`)}`;
+      let firstNew = grid.children.length;
+      if (arrange) {
+        loaded = arrange([...loaded, ...rows]);
+        const fresh = new Set(rows.map((b) => b.id));
+        firstNew = firstNew && loaded.findIndex((b) => fresh.has(b.id));
+        mount(grid, items(loaded));
+      } else append(grid, items(rows));
       offset += rows.length;
       status.replaceChildren();
       if (total === 0) {
@@ -110,7 +118,7 @@ export async function showResults(container, args, { signal, empty, emptyTitle =
       moreText.textContent = countText(offset, total);
       more.hidden = offset >= total;
       // keep keyboard users in place after "Load more"
-      if (firstNew > 0) grid.children[firstNew]?.querySelector('a')?.focus({ preventScroll: true });
+      if (!first) grid.children[firstNew]?.querySelector('a')?.focus({ preventScroll: true });
     } catch (err) {
       if (err.name === 'AbortError' || signal?.aborted) return;
       console.error(err);

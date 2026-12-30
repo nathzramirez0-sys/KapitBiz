@@ -3,15 +3,16 @@
 export const PREVIEW_KEY = 'kb:preview';
 
 const TEXT = ['name', 'slug', 'address', 'short_description', 'description', 'phone', 'messenger', 'whatsapp',
-  'facebook_url', 'website_url', 'email', 'latitude', 'longitude', 'hours'];
+  'facebook_url', 'website_url', 'email', 'latitude', 'longitude', 'hours', 'price_list'];
 
 /** The same shape as the database's get_business(), except the province and region: the tab looks those up. */
-export function previewData({ id = null, record, category, place, photos = [], sample = false }) {
+export function previewData({ id = null, record, category, place, photos = [], sample = false, today = '' }) {
   const out = Object.fromEntries(TEXT.map((k) => [k, record[k] ?? null]));
   return {
     ...out,
     id,   // so "More to explore" leaves the business itself out
     tags: record.tags || [],
+    notice: (!record.notice_until || record.notice_until >= today) && record.notice || null,   // as the database does it
     is_featured: !!record.is_featured,
     is_sample: !!sample,
     category: { id: category.id, name: category.name, slug: category.slug },

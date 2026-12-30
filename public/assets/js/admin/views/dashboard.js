@@ -42,9 +42,10 @@ export default async function dashboard(el) {
   <div class="sheet"><div class="dash">
     <section class="panel dash__todo">
       <div class="panel__head"><h2>To do</h2>${todo.length ? html`<a href="#/expiring">See all ${todo.length}</a>` : ''}</div>
-      ${todo.length || stats.drafts || stats.samples ? html`<ul class="due-list">
+      ${todo.length || stats.drafts || stats.incomplete || stats.samples ? html`<ul class="due-list">
         ${todo.slice(0, SHOWN).map((b) => dueRow(b, today))}
         ${stats.drafts ? task('pencil', `${stats.drafts} draft${stats.drafts === 1 ? '' : 's'} not on the site yet`, 'Finish them, or wait for the owner’s consent and payment', '#/listings?state=draft', 'Open drafts') : ''}
+        ${stats.incomplete ? task('list-checks', `${stats.incomplete} listing${stats.incomplete === 1 ? ' is' : 's are'} not complete`, 'Photos, opening hours or a map location are missing', '#/listings?state=missing', 'Open the list') : ''}
         ${stats.samples ? task('info', `${stats.samples} sample listings`, 'Delete these before launch', '#/settings', 'Open settings') : ''}
       </ul>` : html`<p class="all-done">${icon('check')}<span><strong>All caught up.</strong> Nothing to renew.</span></p>`}
     </section>

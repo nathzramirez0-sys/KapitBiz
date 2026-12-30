@@ -43,7 +43,7 @@ export const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-frame-options': 'DENY',
-  'permissions-policy': 'geolocation=(), camera=(), microphone=(), payment=()',
+  'permissions-policy': 'geolocation=(self), camera=(), microphone=(), payment=()',
   'strict-transport-security': 'max-age=31536000',
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types kapitbiz",
   'cross-origin-opener-policy': 'same-origin',

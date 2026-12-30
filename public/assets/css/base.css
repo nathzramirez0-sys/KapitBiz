@@ -31,6 +31,23 @@
   --bad-soft: #FDECEA;
   --warn: #7A4B00;
   --warn-soft: #FFF0D3;
+  --warn-ink: #5E3B00;                    /* longer text on --warn-soft */
+  --bad-ink: #8C1D16;
+  --bad-tint: #FFFAF9;                    /* a box with a mistake */
+  --ok-ink: #135C37;
+  --ok-soft: #DFF3E8;
+  --info-ink: #23468A;
+  --info-soft: #E3ECFB;
+  --off-ink: #463578;                     /* hidden listings */
+  --off-soft: #E9E4F5;
+  --tag-ink: #44515E;
+  --tag-soft: #E9EEF1;
+  --raised: #F9FBFC;                      /* an open row, a box you can't type in */
+  --hint: #66727F;
+  --hover: rgba(11, 107, 116, .07);
+  --fill: #0B6B74;                        /* behind white text: config.js primary, primaryDark and danger, */
+  --fill-dark: #084F56;                   /* in light and in dark (main.js) */
+  --fill-danger: #B42318;
 
   --r-lg: 20px;
   --r: 13px;
@@ -42,6 +59,43 @@
   --focus: var(--primary);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --font-display: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Dark (html[data-theme="dark"], set by theme.js: the choice in the menu, or like the device). Only the light part of
+   a page changes. !important: config.colors sits on <html> itself (main.js). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #62D2CF !important;
+  --primary-dark: #94E5E1 !important;
+  --primary-soft: #14373D !important;
+  --ink: #F1F4F8 !important;
+  --muted: #A9B5C4 !important;
+  --danger: #FFA095 !important;
+  --night-2: #1A2436;
+  --sheet: #0E1521;
+  --panel: #16202F;
+  --line: #263245;
+  --edge: #3F4E65;
+  --field-edge: #6E7E94;
+  --bad-soft: #3B1D1E;
+  --warn: #F9C873;
+  --warn-soft: #33270F;
+  --warn-ink: #F4D9A6;
+  --bad-ink: #FFB4AB;
+  --bad-tint: #2A1719;
+  --ok-ink: #7FE3AF;
+  --ok-soft: #12332A;
+  --info-ink: #A9C6FA;
+  --info-soft: #1B2C4C;
+  --off-ink: #CDBFF7;
+  --off-soft: #2D2649;
+  --tag-ink: #C5D0DC;
+  --tag-soft: #263245;
+  --raised: #1B2636;
+  --hint: #94A1B2;
+  --hover: rgba(111, 214, 211, .1);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, .8);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -74,10 +128,10 @@ code { font-size: .88em; overflow-wrap: anywhere; }
 }
 .btn:hover { border-color: var(--primary); color: var(--primary-dark); }
 .btn:active { transform: scale(.98); }
-.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
+.btn-primary { background: var(--fill); border-color: var(--fill); color: #fff; }
+.btn-primary:hover { background: var(--fill-dark); border-color: var(--fill-dark); color: #fff; }
 .btn-soft { background: var(--primary-soft); border-color: transparent; color: var(--primary-dark); }
-.btn-soft:hover { border-color: transparent; background: color-mix(in srgb, var(--primary) 18%, #fff); }
+.btn-soft:hover { border-color: transparent; background: color-mix(in srgb, var(--primary) 18%, var(--panel)); }
 .btn-accent { background: var(--mango); border-color: var(--mango); color: #2A1803; }
 .btn-accent:hover { background: #FBBF63; border-color: #FBBF63; color: #2A1803; }
 .btn-danger { color: var(--danger); }
@@ -99,16 +153,16 @@ code { font-size: .88em; overflow-wrap: anywhere; }
   width: 100%; min-height: 46px; padding: 10px 13px; border: 1px solid var(--field-edge); border-radius: 11px;
   background: var(--panel); color: var(--ink); font: inherit; transition: border-color .15s, box-shadow .15s;
 }
-.input::placeholder { color: #66727F; }
+.input::placeholder { color: var(--hint); }
 .input:hover { border-color: var(--ink); }
 .input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 28%, transparent); }
-.input[disabled], .input[readonly] { background: #F0F3F5; color: var(--muted); }
+.input[disabled], .input[readonly] { background: var(--sheet); color: var(--muted); }
 .input--glass { width: auto; background: var(--glass); border-color: rgba(255, 255, 255, .4); color: var(--on-dark); color-scheme: dark; }
 .input--glass:hover { border-color: #fff; }
 select.input { padding-left: 9px; }   /* browsers add 4px of their own */
 textarea.input { min-height: 110px; resize: vertical; }
 input[type="file"].input { padding: 8px; }
-.input[aria-invalid="true"] { border-color: var(--danger); background: #FFFAF9; }
+.input[aria-invalid="true"] { border-color: var(--danger); background: var(--bad-tint); }
 .input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 24%, transparent); }
 .field-error { display: flex; gap: 7px; margin: 6px 0 0; color: var(--danger); font-size: .875rem; font-weight: 500; line-height: 1.4; }
 .field-error .i { width: 16px; height: 16px; margin-top: 2px; }
@@ -118,8 +172,8 @@ input[type="file"].input { padding: 8px; }
 .check input[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; border-radius: 3px; }
 .checks { display: flex; flex-direction: column; }
 
-.notice { margin: 0 0 16px; padding: 11px 14px; border-radius: var(--r); background: var(--warn-soft); color: #5E3B00; }
-.notice-error { background: var(--bad-soft); color: #7A1810; }
+.notice { margin: 0 0 16px; padding: 11px 14px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn-ink); }
+.notice-error { background: var(--bad-soft); color: var(--bad-ink); }
 .field-hint.notice { margin: 8px 0 0; }
 
 .loading { display: flex; align-items: center; gap: 10px; padding: 24px 0; color: var(--muted); }

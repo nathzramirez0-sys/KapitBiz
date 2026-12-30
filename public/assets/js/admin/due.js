@@ -4,13 +4,19 @@ import { sb, must, mustCount, manilaToday, addDays, daysBetween } from './sb.js'
 import { html, mount, toast, peso, fmtDate, icon } from './ui.js';
 import { telHref, messengerHref, mailHref } from '../lib/format.js';
 import { config } from '../config.js';
+import { loadCounts, ownerCounts } from './counts.js';
 import { openRenew } from './views/renew.js';
 
 const PAST = 60;    // days after it expired that a listing is still worth a reminder
 const AHEAD = 30;
 
-/** Active listings that expired in the last 60 days or end in the next 30, soonest date first. */
-export const loadDue = (today = manilaToday()) => must(sb.from('businesses')
+/** Active listings that expired in the last 60 days or end in the next 30, soonest date first; counts: their views and taps. */
+export async function loadDue(today = manilaToday()) {
+  const rows = await loadRows(today);
+  const counts = await loadCounts(rows.map((b) => b.id)).catch((err) => { console.error(err); return new Map(); });
+  return rows.map((b) => ({ ...b, counts: counts.get(b.id) || null }));
+}
+const loadRows = (today) => must(sb.from('businesses')
   .select('id, slug, name, status, expires_at, package_id, is_sample, package:packages!package_id(name, price_php),'
     + ' location:locations!location_id(name), private:business_private(owner_name, owner_phone, owner_messenger, owner_email, reminded_on, reminded_for)')
   .eq('status', 'active')
@@ -38,7 +44,7 @@ export function dueText(b, today) {
 /** The ready-made message to an owner. */
 export const reminderText = (b, today) => `Hi ${ownerOf(b).owner_name || ''}! This is ${config.brand.name}. Your listing for "${b.name}" `
   + `${b.expires_at < today ? 'expired on' : 'will expire on'} ${fmtDate(b.expires_at)}. `
-  + `To keep it online, renew your ${b.package?.name || ''} package (${peso(b.package?.price_php || 0)}). `
+  + `${b.counts?.views ? `${ownerCounts(b.counts)} ` : ''}To keep it online, renew your ${b.package?.name || ''} package (${peso(b.package?.price_php || 0)}). `
   + `Payment via ${config.contact.paymentMethods}. Salamat!`;
 
 /**

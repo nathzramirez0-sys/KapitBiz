@@ -6,6 +6,7 @@ import { html, mount } from '../lib/html.js';
 import { select, getProvinces, getRegions } from '../lib/api.js';
 import { header, footer, setChrome, emptyState } from '../components/layout.js';
 import { drawBusiness } from '../pages/business.js';
+import { listenForLook } from '../lib/look.js';
 import { PREVIEW_KEY } from './preview-data.js';
 
 for (const [k, v] of Object.entries(config.colors)) {
@@ -13,6 +14,7 @@ for (const [k, v] of Object.entries(config.colors)) {
 }
 mount(document.getElementById('site-header'), header());
 mount(document.getElementById('site-footer'), footer());
+listenForLook();
 
 /** The copy from the form. It moves to this tab's own storage, so a reload still shows it and nothing is left behind. */
 function takeCopy() {

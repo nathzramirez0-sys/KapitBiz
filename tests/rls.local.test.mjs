@@ -5,6 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalDb, asRole, read } from './support/local-db.mjs';
 import { DAYS, openStatus } from '../public/assets/js/lib/hours.js';
+import { distanceKm } from '../public/assets/js/lib/distance.js';
+import { missingInfo } from '../public/assets/js/admin/missing.js';
 import fil from '../public/assets/js/i18n/fil.js';
 
 const db = await createLocalDb({ adminEmail: 'admin@example.test' });
@@ -82,17 +84,46 @@ test('featured scope controls ordering', async () => {
   assert.equal(davaoProv.rows[0].is_featured, false);
 });
 
-test('listing cards get opening hours; update 006 is repeatable and changes no permissions', async () => {
-  const fnInfo = async () => (await db.query(`select p.proname, pg_get_functiondef(p.oid) def, p.proacl::text acl
-      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'public' and p.proname in ('is_open_at', 'search_businesses', 'featured_businesses') order by 1`)).rows;
-  const before = await fnInfo();
-  for (let i = 0; i < 2; i++) {
-    const res = await db.exec(read('supabase/migrations/006_open_now_filter.sql'));
-    assert.deepEqual(res.at(-1).rows, [{ cards_can_show_hours: true, open_now_works: true }]);
-  }
-  assert.deepEqual(await fnInfo(), before, '006 must define the functions exactly like 001, with the same grants');
+/** Everything the updates may touch: functions with their rights, and the columns, checks, rights and rules of the tables. */
+const schemaState = async (d) => ({
+  functions: (await d.query(`select p.oid::regprocedure::text as fn, pg_get_functiondef(p.oid) def, p.proacl::text acl
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1`)).rows,
+  columns: (await d.query(`select table_name, column_name, data_type, is_nullable, column_default from information_schema.columns
+      where table_schema = 'public' order by 1, 2`)).rows,
+  checks: (await d.query(`select conrelid::regclass::text t, conname, pg_get_constraintdef(oid) def from pg_constraint
+      where connamespace = 'public'::regnamespace order by 1, 2`)).rows,
+  grants: (await d.query(`select table_name, grantee, privilege_type from information_schema.table_privileges
+      where table_schema = 'public' order by 1, 2, 3`)).rows,
+  columnGrants: (await d.query(`select table_name, column_name, grantee, privilege_type from information_schema.column_privileges
+      where table_schema = 'public' order by 1, 2, 3, 4`)).rows,
+  policies: (await d.query(`select tablename, policyname, roles::text, cmd, qual, with_check from pg_policies
+      where schemaname = 'public' order by 1, 2`)).rows,
+  rls: (await d.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity order by 1`)).rows,
+});
 
+test('updates 006, 007 and 008, run one after another on an older database, give exactly 001', async () => {
+  const before = await schemaState(db);
+  assert.equal(before.functions.filter((f) => f.fn.startsWith('search_businesses(')).length, 1);
+  // Back to before them: without the new table, columns and functions (the old bodies come with 006; 008 replaces the rest)
+  const old = await createLocalDb();
+  await old.exec(`drop function public.missing_info(public.businesses), public.admin_listing_counts(uuid[], integer), public.count_visit(uuid, text);
+    drop function public.search_businesses(text, integer, integer, integer, integer, text, integer, integer, boolean, double precision, double precision, boolean, uuid[]);
+    drop table public.listing_stats;
+    create or replace function public.businesses_prepare() returns trigger language plpgsql set search_path = '' as 'begin return new; end';
+    alter table public.businesses drop column price_list, drop column notice, drop column notice_until;
+    alter table public.business_private drop column reminded_on, drop column reminded_for;`);
+  const run = async (d, file) => (await d.exec(read(`supabase/migrations/${file}`))).at(-1).rows[0];
+  for (let i = 0; i < 2; i++) assert.deepEqual(await run(old, '006_open_now_filter.sql'), { cards_can_show_hours: true, open_now_works: true });
+  await run(old, '007_reminders_two_step.sql');
+  const good = { one_search_function: true, near_me_works: true, visits_can_be_counted: true, counts_are_private: true };
+  for (let i = 0; i < 2; i++) assert.deepEqual(await run(old, '008_sell_and_find.sql'), good);
+  assert.deepEqual(await schemaState(old), before);
+  assert.deepEqual(await run(db, '008_sell_and_find.sql'), good, 'also harmless on a new database');
+  assert.deepEqual(await schemaState(db), before);
+  await old.close();
+});
+
+test('listing cards get opening hours', async () => {
   const out = await asRole(db, 'anon', null, async (tx) => ({
     search: (await tx.query(`select hours from public.search_businesses(p_limit => 60)`)).rows,
     featured: (await tx.query(`select x from public.featured_businesses(24) x`)).rows.map((r) => r.x),
@@ -227,6 +258,113 @@ test('update 007: repeatable, same result as 001, and it works on a database fro
     assert.deepEqual(await state(d), before);
   }
   await old.close();
+});
+
+test('near me: only businesses with a map location, nearest first, with the right distance', async () => {
+  const q = (sql, args) => asRole(db, 'anon', null, (tx) => tx.query(sql, args));
+  const [lat, lng] = [10.31, 123.89];   // Cebu City
+  const near = (await q(`select slug, latitude, longitude, km, is_featured, total_count::int n
+                           from public.search_businesses(p_lat => $1, p_lng => $2, p_sort => 'distance', p_limit => 60)`, [lat, lng])).rows;
+  const all = (await q('select slug, latitude, km from public.search_businesses(p_limit => 60)')).rows;
+  assert.ok(near.length > 5 && near[0].n === near.length);
+  assert.deepEqual(near.map((b) => b.slug).sort(), all.filter((b) => b.latitude !== null).map((b) => b.slug).sort());
+  assert.deepEqual(near.map((b) => b.km), near.map((b) => b.km).sort((x, y) => x - y), 'also before Featured');
+  assert.ok(all.every((b) => b.km === null), 'no distance when nobody asked');
+  for (const b of near) assert.ok(Math.abs(b.km - distanceKm({ lat, lng }, { lat: Number(b.latitude), lng: Number(b.longitude) })) < 1e-6, b.slug);
+  // Manila to Cebu City: about 570 km
+  const far = (await q(`select km from public.search_businesses(p_lat => 14.5995, p_lng => 120.9842, p_sort => 'distance', p_limit => 60)`)).rows;
+  assert.ok(Math.abs(distanceKm({ lat: 14.5995, lng: 120.9842 }, { lat: 10.3157, lng: 123.8854 }) - 572) < 5);
+  assert.ok(far[0].km < 60, 'a sample in or near Metro Manila');
+  const onMap = (await q('select slug from public.search_businesses(p_on_map => true, p_limit => 60)')).rows;
+  assert.equal(onMap.length, near.length);
+});
+
+test('saved: p_ids returns exactly those, and never one that is not live', async () => {
+  const pick = (await db.query(`select id::text, slug from public.businesses where slug in ('sample-test-expired', 'sample-test-hidden')
+                                union all (select id::text, slug from public.businesses where status = 'active' and slug not like 'sample-test%' order by slug limit 3)`)).rows;
+  assert.equal(pick.length, 5);
+  const got = await asRole(db, 'anon', null, async (tx) => (await tx.query('select slug from public.search_businesses(p_ids => $1)', [pick.map((b) => b.id)])).rows);
+  assert.deepEqual(got.map((b) => b.slug).sort(), pick.map((b) => b.slug).filter((s) => !s.startsWith('sample-test')).sort());
+  const none = await asRole(db, 'anon', null, async (tx) => (await tx.query('select slug from public.search_businesses(p_ids => $1)', [[]])).rows);
+  assert.deepEqual(none, []);
+});
+
+test('views and taps: visitors can only add 1 to a live listing, and only the admin can read them', async () => {
+  const id = async (slug) => (await db.query('select id from public.businesses where slug = $1', [slug])).rows[0].id;
+  const live = (await db.query(`select id from public.businesses where status = 'active' and slug not like 'sample-test%' order by slug limit 1`)).rows[0].id;
+  const visitor = (sql, args) => db.transaction(async (tx) => { await tx.exec('set local role anon'); return tx.query(sql, args); });
+  const count = (b, kind) => visitor('select public.count_visit($1, $2)', [b, kind]);
+  for (let i = 0; i < 3; i++) await count(live, 'view');
+  await count(live, 'call');
+  for (const [b, kind] of [[live, 'hack'], [live, null], [live, 'VIEW'], [null, 'view'], ['00000000-0000-0000-0000-000000000000', 'view'],
+    [await id('sample-test-expired'), 'view'], [await id('sample-test-hidden'), 'view']]) await count(b, kind);
+  assert.deepEqual((await db.query('select business_id, day = public.manila_today() today, kind, n from public.listing_stats order by kind')).rows,
+    [{ business_id: live, today: true, kind: 'call', n: 1 }, { business_id: live, today: true, kind: 'view', n: 3 }]);
+  await db.query(`update public.listing_stats set n = 2000 where kind = 'view'`);
+  await count(live, 'view');
+  assert.equal((await db.query(`select n from public.listing_stats where kind = 'view'`)).rows[0].n, 2000, 'stops at the daily limit');
+
+  for (const sql of ['select * from public.listing_stats', `insert into public.listing_stats (business_id, kind, n) values ('${live}', 'map', 9)`,
+    'update public.listing_stats set n = 0', 'delete from public.listing_stats', 'select * from public.admin_listing_counts()',
+    'select public.missing_info(b) from public.businesses b']) {
+    await assert.rejects(visitor(sql), /permission denied/, sql);
+  }
+  const admin = (await db.query(`select user_id from public.admins limit 1`)).rows[0].user_id;
+  const out = await asRole(db, 'authenticated', admin, async (tx) => ({
+    counts: (await tx.query('select business_id, views::int, taps::int from public.admin_listing_counts()')).rows,
+    other: (await tx.query('select * from public.admin_listing_counts($1)', [['00000000-0000-0000-0000-000000000000']])).rows,
+    rows: (await tx.query('select kind, n from public.listing_stats order by kind')).rows,
+    write: await tx.query('update public.listing_stats set n = 0').then(() => 'changed', (e) => e.code),
+  }));
+  assert.deepEqual(out.counts, [{ business_id: live, views: 2000, taps: 1 }]);
+  assert.deepEqual(out.other, []);
+  assert.equal(out.rows.length, 2);
+  assert.equal(out.write, '42501', 'not even the admin can change them');
+  const stranger = await asRole(db, 'authenticated', '11111111-1111-4111-8111-111111111111', async (tx) => (await tx.query('select * from public.listing_stats')).rows);
+  assert.deepEqual(stranger, []);
+  await db.exec('delete from public.listing_stats');
+});
+
+test('price list and notice: shown on the page, searchable, and a notice ends after its last day', async () => {
+  const slug = (await db.query(`select slug from public.businesses where status = 'active' and slug not like 'sample-test%' order by slug limit 1`)).rows[0].slug;
+  const set = (sql, args = []) => db.query(`update public.businesses set ${sql} where slug = '${slug}'`, args);
+  const page = async () => (await asRole(db, 'anon', null, (tx) => tx.query('select public.get_business($1) b', [slug]))).rows[0].b;
+  const found = async (word) => (await asRole(db, 'anon', null, (tx) => tx.query('select slug from public.search_businesses(p_q => $1)', [word]))).rows.map((r) => r.slug);
+  await set('price_list = $1', [JSON.stringify([{ name: 'Zinigang na sample', price: '250' }])]);
+  assert.deepEqual((await page()).price_list, [{ name: 'Zinigang na sample', price: '250' }]);
+  assert.deepEqual(await found('zinigang'), [slug]);
+  for (const bad of ['{}', '"text"', JSON.stringify(Array.from({ length: 61 }, () => ({ name: 'x', price: '1' }))), JSON.stringify([{ name: 'x'.repeat(12000) }])]) {
+    await assert.rejects(set('price_list = $1', [bad]), /check constraint/, bad.slice(0, 20));
+  }
+  for (const [until, shown] of [['null', true], ['public.manila_today()', true], ['public.manila_today() + 3', true], ['public.manila_today() - 1', false]]) {
+    await set(`notice = 'Closed on January 1', notice_until = ${until}`);
+    assert.equal((await page()).notice, shown ? 'Closed on January 1' : null, until);
+  }
+  await assert.rejects(set('notice = $1', ['x'.repeat(161)]), /check constraint/);
+  await set('price_list = null, notice = null, notice_until = null');
+  assert.deepEqual(await found('zinigang'), []);
+});
+
+test('what is missing: the database and the listing form say the same', async () => {
+  const base = { hours: { mon: [['08:00', '17:00']] }, latitude: 10.3, longitude: 123.9, short_description: 'Good food', phone: '0917', messenger: null, whatsapp: null };
+  const cases = [{}, { hours: null }, { hours: {} }, { hours: { mon: [], tue: [], note: 'By appointment' } }, { latitude: null }, { longitude: null },
+    { short_description: null }, { short_description: '  ' }, { phone: null }, { phone: null, messenger: 'nena' }, { phone: '', whatsapp: '0917' },
+    { hours: null, latitude: null, longitude: null, short_description: null, phone: null }];
+  const biz = (await db.query(`select b.id, (select count(*)::int from public.business_photos p where p.business_id = b.id) photos
+                                 from public.businesses b order by b.slug limit 1`)).rows[0];
+  await db.transaction(async (tx) => {
+    for (const photos of [0, 1]) {
+      if (photos) await tx.query(`insert into public.business_photos (business_id, storage_path) values ($1, 'missing-test.webp')`, [biz.id]);
+      for (const c of cases) {
+        const b = { ...base, ...c };
+        await tx.query(`update public.businesses set hours = $2, latitude = $3, longitude = $4, short_description = $5, phone = $6, messenger = $7, whatsapp = $8 where id = $1`,
+          [biz.id, b.hours && JSON.stringify(b.hours), b.latitude, b.longitude, b.short_description, b.phone, b.messenger, b.whatsapp]);
+        const { rows } = await tx.query('select public.missing_info(b) m from public.businesses b where id = $1', [biz.id]);
+        assert.deepEqual(rows[0].m, missingInfo({ ...b, photos: biz.photos + photos }), JSON.stringify(c));
+      }
+    }
+    await tx.rollback();
+  });
 });
 
 test('two-step login: with it on, the password alone opens nothing', async () => {

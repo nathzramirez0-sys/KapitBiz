@@ -10,13 +10,15 @@ Assume the GitHub repository is **public**: anyone can read the code, including 
 | Visitors never see status, start/expiry dates or package of any listing | Column-level `grant select (...)` on `businesses` |
 | Owner names, phones, notes and consent are never public | Separate table `business_private`: no public access at all |
 | Payments are never public | Table `payments`: admins only |
+| How often a page was opened or a button tapped is never public | Table `listing_stats`: admins only. Visitors can only add 1 through `count_visit()`, for a live listing and a known button; it stores a total per day, nothing about the visitor |
+| The position of a visitor who taps **Near me** is not kept | `lib/near.js` rounds it to about 1 km before it is sent, and nothing in the database stores it. The browser asks the visitor first (`Permissions-Policy: geolocation=(self)`) |
 | Only admins can change anything | Every table: "admins manage …" policy using `is_admin()`, which checks `public.admins` |
 | A logged-in user can't make themselves an admin | Insert/update/delete on `admins` revoked from all API users |
 | With two-step login on, a stolen password alone opens nothing | `is_admin()` also wants the 6-digit code (`aal2`) once the account has a confirmed authenticator app, so the website can't be skipped |
 | Nobody can sign up | Supabase setting (README Step 3), checked by `npm run test:live` |
 | Photos: public read, admin-only upload/delete, 2 MB, images only | Storage bucket `business-photos` + storage policies |
 | No `<script>` injection through listing text | Everything is escaped in `public/assets/js/lib/html.js`; links allow only `http(s)` |
-| Browser can't load scripts, styles or fonts from other sites | Content-Security-Policy in `public/_headers` (and `functions/_lib/shared.js`). Pictures may also come from Supabase (photos) and `tile.openstreetmap.org` (the map on business pages) |
+| Browser can't load scripts, styles or fonts from other sites | Content-Security-Policy in `public/_headers` (and `functions/_lib/shared.js`). Pictures may also come from Supabase (photos) and `tile.openstreetmap.org` (the maps) |
 | No inline styles (no `style="..."`, no `<style>`) | CSP `style-src 'self'` without `'unsafe-inline'`. Style with classes in the CSS files; JavaScript may still set `el.style...` |
 | A forgotten escape can't put HTML into the page | CSP Trusted Types (`require-trusted-types-for 'script'; trusted-types kapitbiz`). Chrome and Edge refuse plain strings in `innerHTML` and similar; the one allowed policy, in `public/assets/js/lib/trusted.js`, is used only by `mount()` / `append()` in `html.js` and for the JSON-LD in `seo.js`. Safari and Firefox rely on the escaping alone |
 | Other sites can't keep a handle on the site's window or load its files into their pages | `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`; only `/assets/img/*`, the favicons, `/apple-touch-icon.png` and `/manifest.webmanifest` are `cross-origin`, so link previews and home-screen icons still work |
@@ -72,7 +74,7 @@ It doesn't create any users or data.
 
 - New table? `enable row level security` and add explicit policies. Anything not granted is denied.
 - Need a public column on `businesses`? Add it to the column `grant select (...)` list. Never `grant select on businesses` as a whole.
-- Public functions stay `security invoker`, so RLS still applies. Only `is_admin()` is `security definer`.
+- Public functions stay `security invoker`, so RLS still applies. Only `is_admin()` and `count_visit()` are `security definer`.
 - Render user text only through the `html` template or `esc()`, and put HTML into the page only with ``mount(el, html`...`)`` or ``append(el, html`...`)``. Don't assign `innerHTML`, call `insertAdjacentHTML` or create another Trusted Types policy: in Chrome and Edge the CSP blocks them, and `npm test` fails. To empty an element use `el.replaceChildren()`.
 - Don't add `style="..."` or `<style>` (the CSP blocks them). Use a class, or set `el.style` from JavaScript.
 - Changing a header? Edit `public/_headers` and `SECURITY_HEADERS` in `functions/_lib/shared.js` together (`npm test` checks that they match). Cloudflare joins a header set by two matching rules with a comma; to replace one for a path, first remove it with `! Header-Name` (see the font and image rules).

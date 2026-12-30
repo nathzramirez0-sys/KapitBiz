@@ -10,6 +10,7 @@ import { html, mount, toast, errorBox, pageHead, icon } from './ui.js';
 import { logoMark } from '../components/layout.js';
 import { countDue } from './due.js';
 import { hasUnsaved, okToLeave } from './unsaved.js';
+import { LOOKS, look, canChooseLook, listenForLook } from '../lib/look.js';
 import { codeNeeded, codeField, wireCode, lostPhone, signedOut } from './twostep.js';
 
 const views = {
@@ -40,6 +41,11 @@ for (const [k, v] of Object.entries(config.colors)) {
   document.documentElement.style.setProperty(`--${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`, v);
 }
 
+for (const [name, v] of [['--fill', config.colors.primary], ['--fill-dark', config.colors.primaryDark], ['--fill-danger', config.colors.danger]]) {
+  document.documentElement.style.setProperty(name, v);   // behind white text: the same in light and dark (base.css)
+}
+listenForLook();
+
 let currentUser = null;
 
 function parseHash() {
@@ -59,6 +65,9 @@ const navLink = ([href, label, name]) => html`<a href="${href}" data-nav>${icon(
   ? html`<span class="count" data-due hidden></span>` : ''}</a>`;
 const navList = (items) => items.map((it) => html`<li>${navLink(it)}</li>`);
 
+const lookSwitch = () => canChooseLook() && html`<div class="look" role="group" aria-label="Colors">${icon('moon')}
+  ${LOOKS.map((v) => html`<button type="button" data-look="${v}" aria-pressed="${v === look()}">${v[0].toUpperCase() + v.slice(1)}</button>`)}</div>`;
+
 /** The frame around every page: side menu on a computer; top bar, bottom menu and "More" on a phone. */
 function shell() {
   mount(app, html`
@@ -70,6 +79,7 @@ function shell() {
         <nav class="admin-nav" aria-label="Admin"><ul>${navList(DAILY)}</ul>
           <p class="side__group" id="nav-setup">Setup</p><ul aria-labelledby="nav-setup">${navList(SETUP)}</ul></nav>
         <div class="side__foot">
+          ${lookSwitch()}
           <a class="side__site" href="/" target="_blank" rel="noopener">${icon('external-link')}<span>View site</span></a>
           <div class="side__me"><span class="avatar" aria-hidden="true">${icon('user')}</span>
             <div><span class="side__mail">${currentUser.email}</span>
@@ -91,13 +101,14 @@ function shell() {
       <dialog class="more" aria-label="More pages">
         <ul>${navList([DAILY[3], ...SETUP])}
           <li><button type="button" data-sign-out>${icon('log-out')}<span>Sign out</span></button></li></ul>
+        ${lookSwitch()}
         <button type="button" class="btn btn-ghost btn-block" data-close>Close</button>
       </dialog>
     </div>`);
   showDue();
   const more = app.querySelector('.more');
   app.querySelector('#more').addEventListener('click', () => more.showModal());
-  more.addEventListener('click', (e) => { if (e.target === more || e.target.closest('a, button')) more.close(); });
+  more.addEventListener('click', (e) => { if (e.target === more || e.target.closest('a, button:not([data-look])')) more.close(); });
   app.querySelector('#skip').addEventListener('click', () => document.getElementById('view').focus());
   app.querySelectorAll('[data-sign-out]').forEach((b) => b.addEventListener('click', async () => {
     if (!(await okToLeave())) return;

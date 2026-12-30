@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { safeUrl } from './html.js';
+import { t } from '../i18n/index.js';
 
 /** ₱1,499 (no centavos when whole). */
 export function peso(amount) {
@@ -8,6 +9,26 @@ export function peso(amount) {
     style: 'currency', currency: config.site.currency,
     minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2,
   }).format(n);
+}
+
+/** A price on a business's price list: a plain number gets the peso sign, anything else ("from ₱500", "ask") stays as typed. */
+export function priceText(price) {
+  const text = String(price ?? '').trim();
+  const n = text.replace(/^(₱|php\.?|p\.?)\s*/i, '').replace(/,(?=\d{3}(\D|$))/g, '');
+  return /^\d+(\.\d{1,2})?$/.test(n) ? peso(n) : text;
+}
+
+const NEW_DAYS = 14;
+/** Was this listing added in the last 14 days? */
+export function isNew(createdAt, now = Date.now()) {
+  const age = now - Date.parse(createdAt);
+  return age > -86400000 && age < NEW_DAYS * 86400000;   // (a clock that is a little behind is fine)
+}
+
+/** "2.4 km away", "38 km away", "Less than 1 km away" */
+export function distanceText(km) {
+  if (km < 1) return t('common.underKm');
+  return t('common.kmAway', { km: km < 10 ? String(Math.round(km * 10) / 10) : Math.round(km).toLocaleString(config.site.locale) });
 }
 
 /** Philippine phone number -> international digits, e.g. "0917 123 4567" -> "639171234567". */

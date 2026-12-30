@@ -4,6 +4,7 @@ import { html, raw, safeUrl } from '../lib/html.js';
 import { t, td, lang, LANGUAGES, canChoose } from '../i18n/index.js';
 import { telHref, mailHref, messengerHref } from '../lib/format.js';
 import { icon } from './icons.js';
+import { LOOKS, look, canChooseLook } from '../lib/look.js';
 
 /**
  * The logo mark (two interlinked rings on the teal tile), inline so it stays crisp and needs no
@@ -48,7 +49,7 @@ const TABS = [
   ['/directory', 'nav.directory', 'layout-grid'],
   ['/packages', 'nav.packages', 'package'],
   ['/contact', 'nav.tabHowItWorks', 'circle-help'],
-  ['/about', 'nav.tabAbout', 'info'],
+  ['/saved', 'nav.saved', 'heart'],
 ];
 
 /** The other language, named in that language. One tap switches (app.js handles data-lang). */
@@ -60,6 +61,11 @@ const langSwitch = () => canChoose && html`<div class="lang" role="group" aria-l
   ${LANGUAGES.map((l) => html`<button class="lang__btn" type="button" data-lang="${l.code}" lang="${l.code}" aria-pressed="${l.code === lang}">${l.name}</button>`)}
 </div>`;
 
+/** Colours: like the device, light or dark (lib/look.js). */
+const lookSwitch = () => canChooseLook() && html`<div class="lang" role="group" aria-label="${t('footer.look')}">${icon('moon')}
+  ${LOOKS.map((v) => html`<button class="lang__btn" type="button" data-look="${v}" aria-pressed="${v === look()}">${t(`footer.look${v[0].toUpperCase()}${v.slice(1)}`)}</button>`)}
+</div>`;
+
 export function header() {
   return html`
     <a class="skip-link" href="#main">${t('a11y.skipToContent')}</a>
@@ -69,6 +75,7 @@ export function header() {
         <nav class="nav" aria-label="${t('a11y.mainNav')}">
           ${NAV.map(([href, key]) => html`<a href="${href}" data-nav>${t(key)}</a>`)}
         </nav>
+        <a class="header__saved" href="/saved" data-nav aria-label="${t('nav.saved')}" title="${t('nav.saved')}">${icon('heart')}</a>
         ${langButton()}
         <a class="btn btn--light header__cta" href="/contact">${t('nav.listYourBusiness')}${icon('arrow-right')}</a>
       </div>
@@ -114,6 +121,8 @@ export function footer() {
               <ul class="list-reset footer__links">
                 <li><a href="/packages" data-nav>${t('nav.packages')}</a></li>
                 <li><a href="/contact" data-nav>${t('nav.howItWorks')}</a></li>
+                <li><a href="/about" data-nav>${t('nav.about')}</a></li>
+                <li><a href="/saved" data-nav>${t('nav.saved')}</a></li>
                 <li><a href="/faq" data-nav>${t('nav.faq')}</a></li>
                 <li><a href="/terms" data-nav>${t('footer.terms')}</a></li>
                 <li><a href="/privacy" data-nav>${t('footer.privacy')}</a></li>
@@ -123,7 +132,7 @@ export function footer() {
         </div>
         <div class="footer__bottom">
           <span>${t('footer.rights', { year: new Date().getFullYear() })}</span>
-          ${langSwitch()}
+          <div class="footer__choices">${langSwitch()}${lookSwitch()}</div>
           <a href="#main">${t('footer.backToTop')}${icon('arrow-up-right')}</a>
         </div>
       </div>

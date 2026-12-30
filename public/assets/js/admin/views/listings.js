@@ -2,6 +2,8 @@ import { sb, must, mustCount, listingState, manilaToday, addDays } from '../sb.j
 import { html, mount, statePill, fmtDate, errorBox, pageHead, emptyBox, icon } from '../ui.js';
 import { placeSearch } from '../../components/place-search.js';
 import { openRenew } from './renew.js';
+import { missingText } from '../missing.js';
+import { loadCounts, countsText } from '../counts.js';
 
 const PAGE = 50;
 const SCOPE = { city: 'its city', province: 'its province', nationwide: 'nationwide' };
@@ -21,9 +23,10 @@ export default async function listings(el, { query }) {
     must(sb.rpc('admin_stats')).catch(() => null),   // only for the numbers on the status buttons
   ]);
 
-  // Status buttons with how many there are of each. Sample is shown only while there are samples.
+  // Status buttons with how many there are of each. Sample is shown only while there are samples, and Incomplete
+  // (drafts and running listings that lack photos, hours, a map location...) while there are any.
   const TABS = [['', 'All', null], ['live', 'Live', stats?.live], ['expiring', 'Ending in 7 days', stats?.expiring_7], ['expired', 'Expired', stats?.expired],
-    ['draft', 'Drafts', stats?.drafts], ['hidden', 'Hidden', stats?.hidden], ...(stats?.samples || f.state === 'sample' ? [['sample', 'Samples', stats?.samples]] : [])];
+    ['draft', 'Drafts', stats?.drafts], ...(stats?.incomplete || f.state === 'missing' ? [['missing', 'Incomplete', stats?.incomplete]] : []), ['hidden', 'Hidden', stats?.hidden], ...(stats?.samples || f.state === 'sample' ? [['sample', 'Samples', stats?.samples]] : [])];
 
   mount(el, html`${pageHead('Listings')}
     <div class="sheet"><form class="filters" id="lf" role="search">
@@ -76,7 +79,7 @@ export default async function listings(el, { query }) {
   };
 
   // After a renewal the numbers on the status buttons change too
-  const STAT = { live: 'live', expiring: 'expiring_7', expired: 'expired', draft: 'drafts', hidden: 'hidden', sample: 'samples' };
+  const STAT = { live: 'live', expiring: 'expiring_7', expired: 'expired', draft: 'drafts', hidden: 'hidden', sample: 'samples', missing: 'incomplete' };
   const recount = async () => {
     const now = await must(sb.rpc('admin_stats')).catch(() => null);
     if (now) el.querySelectorAll('[data-state] span').forEach((n) => { n.textContent = now[STAT[n.parentElement.dataset.state]]; });
@@ -89,7 +92,7 @@ export default async function listings(el, { query }) {
     showUsed();
     const today = manilaToday();
     let q = sb.from('businesses').select(
-      'id, slug, name, status, starts_at, expires_at, is_featured, featured_scope, is_sample, created_at, package_id,'
+      'id, slug, name, status, starts_at, expires_at, is_featured, featured_scope, is_sample, created_at, package_id, missing_info,'
       + ' category:categories!category_id(name), location:locations!location_id(name), province:provinces!province_id(name), region:regions!region_id(name), package:packages!package_id(name, price_php, duration_months)',
       { count: 'exact' },
     );
@@ -99,6 +102,8 @@ export default async function listings(el, { query }) {
     if (f.state === 'expired') q = q.eq('status', 'active').lt('expires_at', today);
     if (f.state === 'draft' || f.state === 'hidden') q = q.eq('status', f.state);
     if (f.state === 'sample') q = q.eq('is_sample', true);
+    // The same as admin_stats() counts
+    if (f.state === 'missing') q = q.in('status', ['draft', 'active']).or(`expires_at.is.null,expires_at.gte.${today}`).neq('missing_info', '{}');
     if (f.expiry === '7' || f.expiry === '30') q = q.gte('expires_at', today).lte('expires_at', addDays(today, Number(f.expiry)));
     if (f.expiry === 'past') q = q.lt('expires_at', today);
     if (f.expiry === 'none') q = q.is('expires_at', null);
@@ -114,6 +119,7 @@ export default async function listings(el, { query }) {
 
     try {
       const { data, count } = await mustCount(q);
+      const seen = await loadCounts(data.map((b) => b.id)).catch(() => new Map());   // the list also works without them
       if (mine !== turn) return;   // a newer search is already running
       const pages = Math.max(1, Math.ceil(count / PAGE));
       mount(box, html`
@@ -122,7 +128,9 @@ export default async function listings(el, { query }) {
           <thead><tr><th>Business</th><th>Location</th><th>Package</th><th>Status</th><th>Ends</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>${data.map((b) => { const state = listingState(b, today); const onSite = state.key === 'live' || state.key === 'expiring'; return html`<tr>
             <td class="c-name"><a href="#/listings/${b.id}">${b.name}</a>
-              <div class="muted small">${b.category?.name}${b.is_featured ? html` · <span class="star">★ Featured</span> (${SCOPE[b.featured_scope] || b.featured_scope})` : ''}${b.is_sample ? ' · Sample' : ''}</div></td>
+              <div class="muted small">${b.category?.name}${b.is_featured ? html` · <span class="star">★ Featured</span> (${SCOPE[b.featured_scope] || b.featured_scope})` : ''}${b.is_sample ? ' · Sample' : ''}</div>
+              ${seen.has(b.id) ? html`<div class="muted small">${countsText(seen.get(b.id))} in 30 days</div>` : ''}
+              ${b.missing_info?.length && state.key !== 'expired' && state.key !== 'hidden' ? html`<div class="small c-missing">Missing: ${missingText(b.missing_info)}</div>` : ''}</td>
             <td>${b.location?.name}<span class="muted small c-area">${b.province?.name || b.region?.name}</span></td>
             <td data-l="Package">${b.package?.name || '—'}</td>
             <td class="c-status">${statePill(state)}</td>

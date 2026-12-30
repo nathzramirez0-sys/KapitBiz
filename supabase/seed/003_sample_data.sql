@@ -141,12 +141,34 @@ select i.id, i.name, i.package_id, p.price_php, 'gcash', public.manila_today() -
   from ins i join public.packages p on p.id = i.package_id
  where p.price_php > 0;
 
--- Three samples get a spot on the map (made-up places in those towns).
+-- Most samples get a spot on the map (made-up places in those towns), and were "added" on different days.
 update public.businesses b set latitude = v.lat, longitude = v.lng
-  from (values ('sample-pine-view-transient-baguio', 16.4196, 120.6280),
-               ('sample-tagaytay-bulalohan',         14.1153, 120.9621),
-               ('sample-cebu-lechon-house',          10.3302, 123.8990)) v(slug, lat, lng)
+  from (values ('sample-calle-crisologo-crafts-vigan',   17.5726, 120.3888),
+               ('sample-pine-view-transient-baguio',     16.4196, 120.6280),
+               ('sample-kuya-bens-aircon-repair-angeles', 15.1647, 120.5903),
+               ('sample-sisig-republic-san-fernando',    15.0312, 120.6937),
+               ('sample-tagaytay-bulalohan',             14.1153, 120.9621),
+               ('sample-qc-tutorial-center',             14.6445, 121.0605),
+               ('sample-makati-accounting-services',     14.5661, 121.0290),
+               ('sample-pasig-events-place',             14.5697, 121.0601),
+               ('sample-cebu-lechon-house',              10.3302, 123.8990),
+               ('sample-moalboal-dive-shop',              9.9477, 123.3696),
+               ('sample-panglao-spa',                     9.5490, 123.7680),
+               ('sample-iloilo-salon',                   10.6968, 122.5446),
+               ('sample-puerto-princesa-van-rental',      9.7430, 118.7436),
+               ('sample-davao-durian-farm',               7.1907, 125.4556)) v(slug, lat, lng)
  where b.slug = v.slug and b.is_sample;
+update public.businesses b set created_at = now() - make_interval(days => v.days)
+  from (select slug, (3 * row_number() over (order by md5(slug)))::int as days from public.businesses where is_sample) v
+ where b.slug = v.slug;
+
+-- One has a price list and a notice.
+update public.businesses set notice = 'Closed on January 1. Order your New Year lechon by December 30.',
+       notice_until = public.manila_today() + 7,
+       price_list = '[{"name":"Lechon belly, 1 kg","price":"850"},{"name":"Lechon by the kilo","price":"700"},
+                      {"name":"Half lechon, 6 to 7 kg","price":"4500"},{"name":"Whole lechon, 12 to 14 kg","price":"from ₱8,500"},
+                      {"name":"Puso (hanging rice), 1 piece","price":"10"},{"name":"Delivery within Cebu City","price":"150"}]'
+ where slug = 'sample-cebu-lechon-house' and is_sample;
 
 -- Quick check: should say 20 live sample listings.
 select count(*) as live_sample_listings

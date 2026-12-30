@@ -51,7 +51,7 @@ test('Function pages (/b/<slug>) send the same security headers as the /* block'
     const blocks = [...page.matchAll(/<script type="application\/ld\+json" id="ld-json">([^<]*)<\/script>/g)];
     assert.equal(blocks.length, 1);
     assert.equal(JSON.parse(blocks[0][1]).name, biz.name);
-    assert.equal(page.match(/<script\b/g).length, 2, 'only the JSON-LD and the app module');
+    assert.equal(page.match(/<script\b/g).length, 3, 'only the JSON-LD, theme.js and the app module');
   } finally {
     globalThis.fetch = realFetch;
   }

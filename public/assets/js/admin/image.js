@@ -14,7 +14,8 @@ export function validateFile(file) {
   return null;
 }
 
-async function decode(file) {
+/** Reads a picture file (or a blob) into something a canvas can draw. */
+export async function decode(file, name = file.name) {
   if ('createImageBitmap' in window) {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* fall back */ }
   }
@@ -26,7 +27,7 @@ async function decode(file) {
     await img.decode();
     return img;
   } catch {
-    throw new Error(`${file.name}: this browser cannot read this photo. Save it as JPEG and try again.`);
+    throw new Error(`${name}: this browser cannot read this photo. Save it as JPEG and try again.`);
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
@@ -54,10 +55,14 @@ async function render(source, maxSize, quality) {
 export async function preparePhoto(file) {
   const problem = validateFile(file);
   if (problem) throw new Error(problem);
-  const source = await decode(file);
+  return preparePicture(await decode(file), file.name);
+}
+
+/** The same for a picture that is already open: a decoded file, or the canvas from "Crop or rotate". */
+export async function preparePicture(source, name = 'Photo') {
   let large = await render(source, 1200, 0.82);
   if (large.blob.size > MAX_OUTPUT_BYTES) large = await render(source, 1000, 0.7);
-  if (large.blob.size > MAX_OUTPUT_BYTES) throw new Error(`${file.name}: still too large after resizing.`);
+  if (large.blob.size > MAX_OUTPUT_BYTES) throw new Error(`${name}: still too large after resizing.`);
   const thumb = await render(source, 480, 0.75);
   source.close?.();
   return { large, thumb, ext: large.blob.type === 'image/webp' ? 'webp' : 'jpg' };

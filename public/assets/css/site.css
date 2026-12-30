@@ -150,6 +150,10 @@
   --teal-700: var(--primary, #0B6B74);   /* = config.colors.primary (set on <html> by app.js) */
   --teal-800: #0A545B;
   --teal-900: #073F45;
+  --teal-fill: var(--primary, #0B6B74);  /* behind white text: the same in light and dark */
+  --teal-fill-2: #0A545B;
+  --btn-dark: var(--teal-900);
+  --btn-dark-2: var(--teal-800);
 
   --mango-200: #FFC56F;
   --mango-300: #FBBF63;
@@ -182,6 +186,11 @@
   --text-3: var(--gray-500);
   --line: var(--gray-200);
   --line-strong: var(--gray-300);
+  --line-hover: #AEB8C3;
+  --strip-bg: rgba(255, 255, 255, .97);         /* category strip */
+  --dots: rgba(16, 24, 40, .13);
+  --tint: linear-gradient(180deg, #F3FBFB, #E3F3F3);
+  --tint-line: rgba(11, 107, 116, .14);
 
   /* Semantic, dark */
   --on-dark: #F4F6FA;
@@ -201,10 +210,22 @@
   --off-bg: var(--gray-100);
   --off-line: var(--gray-200);
   --off-dot: #F04438;
+  --heart: #D92D50;
+  --news-bg: #FFF6E5;
+  --news-line: #F6D79C;
+  --news-ink: #92500A;
+  --note-bg: #FFF7E8;
+  --note-line: #F6DDB0;
+  --note-ink: #6B4709;
+  --alert-bg: #FFFBFA;
+  --alert-line: #FDA29B;
+  --alert-tile: #FEF3F2;
+  --alert-tile-line: #FECDCA;
+  --alert-ink: #B42318;
 
   /* Default category tone (brand); the .tone-* classes below override it */
   --c1: var(--teal-500);
-  --c2: var(--teal-700);
+  --c2: var(--teal-fill);
 
   /* Type */
   --font-display: "Outfit", "Outfit Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -288,8 +309,68 @@
 .tone-events    { --c1: #FF6688; --c2: #D52E5C; }
 .tone-pro       { --c1: #5875C0; --c2: #2B4888; }
 .tone-others    { --c1: #8794AC; --c2: #55627B; }
-.tone-brand     { --c1: var(--teal-500); --c2: var(--teal-700); }
+.tone-brand     { --c1: var(--teal-500); --c2: var(--teal-fill); }
 .tone-messenger { --c1: #A35BFA; --c2: #3E6BF2; }
+
+/* --------------------------------------------------------------------------
+   2b. Dark (html[data-theme="dark"], set by theme.js: the visitor's choice in the footer, or like their device).
+   Only the light surfaces change: the header, hero, footer and phone bars are dark already. Photos, map pictures
+   and the orange buttons stay as they are. !important: config.colors sits on <html> itself (app.js).
+   -------------------------------------------------------------------------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --teal-50:  #0F272C;
+  --teal-100: #14373D;
+  --teal-200: #1F4F56;
+  --teal-600: #3CC3C4;
+  --teal-700: #62D2CF;
+  --teal-800: #94E5E1;
+  --btn-dark: #0E7A84;
+  --btn-dark-2: #0B6B74;
+
+  --gray-25:  #121A28;
+  --gray-50:  #1A2434;
+  --gray-100: #202B3C;
+  --gray-200: #2A3648;
+  --gray-300: #3B4960;
+  --gray-500: #9AA7B8;
+  --gray-600: #B7C2D0;
+  --gray-700: #CDD6E1;
+  --gray-900: #F1F4F8;
+
+  --page-bg: #0C121D;
+  --surface: #141D2B !important;
+  --line-hover: #566782;
+  --strip-bg: rgba(20, 29, 43, .97);
+  --dots: rgba(226, 232, 240, .1);
+  --tint: linear-gradient(180deg, #14363C, #0F2A2F);
+  --tint-line: rgba(111, 214, 211, .18);
+
+  --ok-text: #7FE3AF;
+  --ok-bg: #0F2C22;
+  --ok-line: #1E5940;
+  --heart: #FF8198;
+  --news-bg: #2B2210;
+  --news-line: #5C4519;
+  --news-ink: #FBC76F;
+  --note-bg: #2B2210;
+  --note-line: #5C4519;
+  --note-ink: #F4D9A6;
+  --alert-bg: #2A1719;
+  --alert-line: #7E3530;
+  --alert-tile: #3B1D1E;
+  --alert-tile-line: #6B2E2A;
+  --alert-ink: #FFA79C;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 12px -4px rgba(0, 0, 0, .45);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, .3), 0 16px 32px -12px rgba(0, 0, 0, .7);
+  --glow-hover: 0 0 0 4px rgba(47, 193, 192, .1), 0 16px 36px -18px rgba(0, 0, 0, .8);
+}
+:root[data-theme="dark"] select.input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B7C2D0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
 
 /* --------------------------------------------------------------------------
    3. Base
@@ -552,11 +633,11 @@ table { border-collapse: separate; border-spacing: 0; }
 /* Deep teal: primary on the mango CTA */
 .btn--dark {
   color: #fff;
-  background: var(--teal-900);
+  background: var(--btn-dark);
   border-color: transparent;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 -2px 0 rgba(0, 0, 0, .25);
 }
-.btn--dark:hover { background: var(--teal-800); }
+.btn--dark:hover { background: var(--btn-dark-2); }
 
 /* Full width (package cards) */
 .btn--block { width: 100%; }
@@ -602,6 +683,12 @@ table { border-collapse: separate; border-spacing: 0; }
   color: var(--on-mango);
   background: var(--mango-400);
   box-shadow: inset 0 -2px 0 rgba(122, 69, 4, .15), 0 6px 14px -6px rgba(122, 69, 4, .55);
+}
+.badge--new {
+  padding: 0 10px;
+  color: #fff;
+  background: #0B6B74;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28);
 }
 .badge--glass {
   color: #fff;
@@ -827,6 +914,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   cursor: pointer;
   transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
+.header__saved { --icon: 20px; display: none; }
 .header__lang:hover { color: #fff; background: rgba(255, 255, 255, .06); }
 .header__lang + .header__cta { margin-left: 0; }
 @media (max-width: 959px) {
@@ -850,6 +938,10 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   .header__cta { padding: 0 18px; font-size: var(--fs-15); }
   .header__cta .i { display: inline-block; }
   .header__lang { padding: 0 12px; }
+  .header__saved { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; border-radius: var(--r-md); color: var(--on-dark-2); }
+  .header__saved:hover, .header__saved[aria-current] { color: #fff; background: rgba(255, 255, 255, .06); }
+  .header__saved[aria-current] .i { fill: currentColor; }
+  .header__saved + .header__lang { margin-left: calc(var(--s-3) * -1); }
 }
 /* Small laptops and tablets on their side: room for the longer Filipino menu words on one line */
 @media (min-width: 960px) and (max-width: 1099px) {
@@ -1241,7 +1333,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   position: sticky;
   top: var(--header-h);
   z-index: 40;
-  background: rgba(255, 255, 255, .97);
+  background: var(--strip-bg);
   border-bottom: 1px solid var(--line);
   box-shadow: 0 8px 18px -16px rgba(16, 24, 40, .45);
 }
@@ -1321,9 +1413,30 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 @media (hover: hover) {
   .catbar__item:hover .i { transform: translateY(-2px); }
 }
-/* Mouse users get a thin scrollbar whenever the strip overflows (touch users swipe) */
+/* Mouse users get an arrow at an end that has more (components/scroll-arrows.js; touch users swipe) */
+.scroll-arrow { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .catbar__list { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .scroll-arrow {
+    --icon: 18px;
+    position: absolute;
+    z-index: 2;
+    top: calc(50% - 18px);
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm), 0 0 0 6px var(--strip-bg);
+    cursor: pointer;
+    transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .scroll-arrow:hover { color: var(--teal-700); border-color: var(--teal-600); }
+  .scroll-arrow--back { left: 10px; }
+  .scroll-arrow--on { right: 10px; }
 }
 @media (min-width: 768px) {
   .catbar__item { --icon: 24px; min-width: 72px; gap: 7px; padding: 12px 10px 11px; }
@@ -1587,6 +1700,31 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   justify-content: space-between;
   gap: var(--s-2);
 }
+/* The heart (components/heart.js): above the whole-card link, 44px to tap */
+.biz-card:has(> .heart) .biz-card__badges { right: 62px; justify-content: flex-start; }
+.heart {
+  --icon: 19px;
+  --icon-stroke: 2.1;
+  position: absolute;
+  z-index: 6;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: radial-gradient(circle, rgba(8, 12, 23, .62) 0 17px, transparent 17.5px);
+  cursor: pointer;
+}
+.heart:focus-visible { outline-offset: -2px; }
+.heart .i { transition: transform 260ms var(--ease); }
+[data-save][aria-pressed="true"] .i { fill: currentColor; }
+.heart[aria-pressed="true"] { color: #FF8FA3; }
+@media (hover: hover) { .heart:hover .i { transform: scale(1.14); } }
 .biz-card__body {
   display: flex;
   flex: 1;
@@ -1659,6 +1797,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   color: var(--text-2);
 }
 .loc .i { color: var(--teal-600); }
+.loc strong { font-weight: 600; color: var(--text); white-space: nowrap; }
 
 /* --------------------------------------------------------------------------
    16. Row cards — compact list ("More to discover", "More to explore")
@@ -1725,7 +1864,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 @media (hover: hover) and (pointer: fine) {
   .row-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
-  .row-card:hover .row-card__chev { color: #fff; background: var(--teal-700); transform: translateX(2px); }
+  .row-card:hover .row-card__chev { color: #fff; background: var(--teal-fill); transform: translateX(2px); }
 }
 
 /* "Open the full directory" tile */
@@ -1736,7 +1875,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   box-shadow: none;
 }
 .row-card--more .row-card__title { color: var(--teal-800); }
-.row-card--more .row-card__chev { display: grid; color: #fff; background: var(--teal-700); }
+.row-card--more .row-card__chev { display: grid; color: #fff; background: var(--teal-fill); }
 
 /* Home on phones: three short rows and the directory tile; the rest are one tap away */
 @media (max-width: 699px) {
@@ -1807,7 +1946,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .prov:hover { background: var(--teal-50); }
-.prov:hover .prov__count { color: #fff; background: var(--teal-700); }
+.prov:hover .prov__count { color: #fff; background: var(--teal-fill); }
 
 @media (min-width: 640px) {
   .prov-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1848,7 +1987,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   overflow: hidden;
   border-bottom: 1px solid var(--line);
   background:
-    radial-gradient(circle at 1px 1px, rgba(16, 24, 40, .13) 1px, transparent 1.5px) 0 0 / 16px 16px,
+    radial-gradient(circle at 1px 1px, var(--dots) 1px, transparent 1.5px) 0 0 / 16px 16px,
     radial-gradient(80% 90% at 50% 100%, rgba(20, 163, 168, .1), transparent 70%),
     linear-gradient(180deg, var(--gray-25), var(--gray-50));
 }
@@ -1953,7 +2092,7 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
   margin-left: auto;
   color: #fff;
   border-radius: var(--r-lg) var(--r-lg) 4px var(--r-lg);
-  background: linear-gradient(180deg, var(--teal-700), var(--teal-800));   /* white text ≥ 6:1 */
+  background: linear-gradient(180deg, var(--teal-fill), var(--teal-fill-2));   /* white text ≥ 6:1 */
 }
 .bubble--in {
   border-radius: var(--r-lg) var(--r-lg) var(--r-lg) 4px;
@@ -1987,12 +2126,12 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 .pick__opt.is-on {
   border-color: transparent;
   background:
-    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(var(--surface), var(--surface)) padding-box,
     linear-gradient(135deg, var(--teal-400), var(--mango-500)) border-box;
   box-shadow: 0 10px 24px -14px rgba(11, 107, 116, .7), 0 0 0 4px rgba(20, 163, 168, .08);
   transform: scale(1.03);
 }
-.pick__opt.is-on .pick__radio { color: #fff; border-color: var(--teal-600); background: var(--teal-600); }
+.pick__opt.is-on .pick__radio { color: #fff; border-color: var(--teal-fill); background: var(--teal-fill); }
 .pick__opt.is-on .sk { background: var(--teal-100); }
 
 /* Skeleton lines */
@@ -2228,7 +2367,8 @@ a.tag:hover { color: var(--teal-800); background: var(--teal-50); border-color: 
 }
 .footer__bottom a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--on-dark-2); }
 .footer__bottom a:hover { color: #fff; }
-/* Language switch: every language, the current one filled */
+/* Language, and light or dark: every choice, the current one filled */
+.footer__choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-5); }
 .lang { display: inline-flex; align-items: center; gap: 4px; }
 .lang > .i { margin-right: 4px; color: var(--teal-300); }
 .lang__btn {
@@ -2440,6 +2580,7 @@ body:not(.has-tabbar) .tabbar { display: none; }
 .actions__more { gap: 8px; }
 /* Six or more (e.g. with Email): two even rows of three instead of squeezed tiles */
 .actions__more:has(> li:nth-child(6)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.actions__more:has(> li:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .act {
   --icon: 19px;
   display: flex;
@@ -2535,6 +2676,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
    Phones keep the design's two rows of three; from 640px they make one even row of six. */
 @media (min-width: 640px) {
   .actions__more:has(> li:nth-child(6)) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); flex-basis: 100%; }
+  .actions__more:has(> li:nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .actions__more:has(> li:nth-child(6)) .act {
     --icon: 19px;
     flex-direction: column;
@@ -2624,8 +2766,8 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   height: 36px;
   border-radius: var(--r-md);
   color: var(--teal-700);
-  background: linear-gradient(180deg, #F3FBFB, #E3F3F3);
-  border: 1px solid rgba(11, 107, 116, .14);
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
 }
 .panel__title { font-size: var(--fs-18); line-height: 1.3; letter-spacing: -0.015em; }
 
@@ -2679,7 +2821,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   color: #fff;
-  background: linear-gradient(180deg, var(--teal-500), var(--teal-700));
+  background: linear-gradient(180deg, var(--teal-500), var(--teal-fill));
   box-shadow: 0 0 0 6px rgba(20, 163, 168, .18), 0 0 0 14px rgba(20, 163, 168, .08), 0 10px 24px -8px rgba(11, 107, 116, .9);
 }
 /* Listings with an exact spot: real map pictures over the drawing (components/map.js) */
@@ -2721,14 +2863,14 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   width: 44px;
   height: 44px;
   border: 0;
-  color: var(--text);
+  color: #0B1220;   /* fixed colours: the map picture is light in dark mode too */
   background: none;
   cursor: pointer;
 }
-.map-art__zoom button + button { border-top: 1px solid var(--line); }
-.map-art__zoom button:hover { background: var(--teal-50); color: var(--teal-800); }
+.map-art__zoom button + button { border-top: 1px solid #E3E8EC; }
+.map-art__zoom button:hover { background: #EFFAFA; color: #0A545B; }
 .map-art__zoom button:focus-visible { outline-offset: -3px; }
-.map-art__zoom button[aria-disabled="true"] { color: var(--text-3); background: none; opacity: .5; cursor: default; }
+.map-art__zoom button[aria-disabled="true"] { color: #5B6676; background: none; opacity: .5; cursor: default; }
 .map-art__credit {
   position: absolute;
   right: 0;
@@ -2738,10 +2880,10 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   border-top-left-radius: var(--r-sm);
   font-size: var(--fs-11);
   line-height: 1.4;
-  color: var(--text-2);
+  color: #475467;
   background: rgba(255, 255, 255, .88);
 }
-.map-art__credit:hover { color: var(--teal-800); text-decoration: underline; }
+.map-art__credit:hover { color: #0A545B; text-decoration: underline; }
 
 @media (min-width: 640px) {
   .addr { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: var(--s-6); }
@@ -2778,7 +2920,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   text-transform: uppercase;
   vertical-align: 1px;
   color: #fff;
-  background: var(--teal-700);
+  background: var(--teal-fill);
 }
 .note {
   --icon: 15px;
@@ -2801,7 +2943,7 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
   border-color: transparent;
   background:
     radial-gradient(120% 140% at 100% 0%, rgba(242, 163, 58, .1), transparent 55%) padding-box,
-    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(var(--surface), var(--surface)) padding-box,
     linear-gradient(135deg, rgba(47, 193, 192, .8), var(--gray-200) 40%, var(--gray-200) 60%, rgba(242, 163, 58, .8)) border-box;
 }
 .owner .squircle { grid-row: span 2; }
@@ -2830,8 +2972,36 @@ button.act { width: 100%; margin: 0; font-family: inherit; line-height: inherit;
 
 /* "This is a SAMPLE listing" above the details */
 .biz-notice { margin-bottom: var(--s-4); }
+/* The owner's notice, e.g. "Closed on January 1" */
+.biz-news {
+  --icon: 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+  padding: 14px 18px;
+  border: 1px solid var(--news-line);
+  border-radius: var(--r-lg);
+  color: var(--text);
+  background: var(--news-bg);
+  line-height: 1.5;
+}
+.biz-news .i { margin-top: 2px; color: var(--news-ink); }
+.biz-news strong { display: block; font-size: var(--fs-13); font-weight: 700; color: var(--news-ink); }
+/* Price list */
+.prices { display: grid; column-gap: var(--s-10); }
+.prices li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); padding: 10px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.prices li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.prices__price { flex: none; max-width: 55%; font-weight: 600; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.prices__more summary { --icon: 18px; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; font-weight: 600; color: var(--teal-700); cursor: pointer; list-style: none; }
+.prices__more summary::-webkit-details-marker { display: none; }
+.prices__more summary .i { transition: transform var(--dur) var(--ease); }
+.prices__more[open] summary .i { transform: rotate(180deg); }
+@media (min-width: 640px) and (max-width: 959px), (min-width: 1160px) {
+  .prices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (min-width: 1024px) {
-  .biz-notice { margin-bottom: var(--s-5); }
+  .biz-notice, .biz-news { margin-bottom: var(--s-5); }
 }
 
 /* --------------------------------------------------------------------------
@@ -2926,9 +3096,9 @@ main p a:not([class]):hover,
   border-radius: var(--r-md);
   font-size: var(--fs-15);
   line-height: 1.5;
-  color: #6B4709;
-  background: #FFF7E8;
-  border: 1px solid #F6DDB0;
+  color: var(--note-ink);
+  background: var(--note-bg);
+  border: 1px solid var(--note-line);
 }
 .notice strong { font-weight: 700; }
 
@@ -3008,8 +3178,8 @@ main p a:not([class]):hover,
   border: 1px solid var(--teal-100);
 }
 /* Error box (role=alert): same shape, a warm red tint */
-.empty-state[role="alert"] { background: #FFFBFA; border-color: #FDA29B; }
-.empty-state[role="alert"] .empty-icon { color: #B42318; background: #FEF3F2; border-color: #FECDCA; }
+.empty-state[role="alert"] { background: var(--alert-bg); border-color: var(--alert-line); }
+.empty-state[role="alert"] .empty-icon { color: var(--alert-ink); background: var(--alert-tile); border-color: var(--alert-tile-line); }
 /* Not found / error as the whole page: the state's heading is the page h1 */
 .empty-state h1 {
   font-size: clamp(1.375rem, 1.2rem + .8vw, 1.75rem);
@@ -3038,7 +3208,7 @@ main p a:not([class]):hover,
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 .input::placeholder { color: var(--gray-500); opacity: 1; }
-.input:hover { border-color: #AEB8C3; }
+.input:hover { border-color: var(--line-hover); }
 .input:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--teal-600); }
 select.input {
   -webkit-appearance: none;
@@ -3146,7 +3316,7 @@ select.input {
   border: 1px solid var(--teal-100);
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.combo-list li[aria-selected="true"] .combo-icon { color: #fff; background: var(--teal-700); border-color: var(--teal-700); }
+.combo-list li[aria-selected="true"] .combo-icon { color: #fff; background: var(--teal-fill); border-color: var(--teal-fill); }
 
 /* ==========================================================================
    31. Directory (/directory and /search): pages/directory.js
@@ -3333,10 +3503,10 @@ select.input {
 
 /* Phones: the place field is narrow, so its list runs on under the button beside it (48px + 6px) */
 @media (max-width: 767px) {
-  .dir-search .combo-list { right: -54px; }
+  #dir-place .combo-list { right: -54px; }
 }
 @media (min-width: 640px) and (max-width: 767px) {
-  .dir-search .combo-list { left: -80px; }
+  #dir-place .combo-list { left: -80px; }
 }
 
 /* Category strip (section 12): the category filter (aria-current = chosen) */
@@ -3394,23 +3564,77 @@ select.input {
   transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .dir-open:hover { border-color: var(--teal-300); background: var(--teal-50); }
-.dir-open[aria-pressed="true"] { color: #fff; border-color: var(--teal-700); background: var(--teal-700); }
+.dir-open[aria-pressed="true"] { color: #fff; border-color: var(--teal-fill); background: var(--teal-fill); }
 .dir-open[aria-pressed="true"]::before { border-color: #fff; background: #fff; }
-.dir-open[aria-pressed="true"]:hover { background: var(--teal-800); }
+.dir-open[aria-pressed="true"]:hover { background: var(--teal-fill-2); }
+/* "Near me": the same switch, with its own icon in place of the dot */
+.dir-near { --icon: 17px; padding-left: 12px; }
+.dir-near::before { display: none; }
+.dir-near .i { color: var(--teal-600); }
+.dir-near[aria-pressed="true"] .i { color: #fff; }
+.dir-near[aria-busy="true"] .i { animation: spin .9s linear infinite; }
+.dir-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+/* List | Map */
+.dir-view { display: inline-flex; flex: none; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); }
+.dir-view button {
+  --icon: 16px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px 0 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  color: var(--text-2);
+  background: none;
+  cursor: pointer;
+}
+.dir-view button::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }
+.dir-view button:hover { color: var(--text); }
+.dir-view [aria-pressed="true"] { color: var(--teal-800); background: var(--teal-100); }
+.dir-note { max-width: 78ch; font-size: var(--fs-14); line-height: 1.5; color: var(--text-2); }
+.dir-note:not(:empty) { margin: calc(var(--s-2) * -1) 0 var(--s-4); }
+/* The results on a map (components/results-map.js); the map itself: tile-map.css */
+.dir-map__box { height: clamp(300px, 58vh, 600px); border-radius: var(--r-2xl); background: var(--gray-100); box-shadow: inset 0 0 0 1px var(--line); }
+.dir-map__box .loading { justify-content: center; height: 100%; }
+.dir-map__below { margin-top: var(--s-4); scroll-margin-bottom: var(--s-4); }
+.dir-map__hint, .saved-gone { --icon: 18px; display: flex; align-items: flex-start; gap: 8px; max-width: 78ch; font-size: var(--fs-15); color: var(--text-2); }
+.saved-gone > span { flex: 1 1 calc(100% - 40px); }
+@media (min-width: 640px) { .saved-gone > span { flex: 0 1 auto; } }
+.dir-map__hint .i, .saved-gone .i { margin-top: 3px; color: var(--teal-600); }
+.saved-gone { flex-wrap: wrap; align-items: center; margin-top: var(--s-6); }
+.saved-gone .i { margin-top: 0; }
 .dir-sort { display: flex; flex: none; align-items: center; gap: var(--s-2); }
+.dir-sort > .i { display: none; }
 .dir-sort__label { font-size: var(--fs-14); font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .dir-sort__select { width: auto; min-height: 44px; padding-block: 8px; }
-/* Phones: the filter chips get the first line (so Tab still goes from top to bottom), then the count,
-   then "Open now" and the sort side by side. The sort's label is still read out. */
+/* Phones: the filter chips get the first line (so Tab still goes from top to bottom), then the count with
+   List/Map, then "Open now", "Near me" and the sort side by side. The labels left out are still read out. */
 @media (max-width: 767px) {
   .dir-results { padding-top: var(--s-3); }
   .dir-bar { gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3); }
   .dir-bar__main { display: contents; }
   .dir-active { order: -1; flex: 1 0 100%; }
-  .dir-count { flex: 1 0 100%; min-width: 0; min-height: 0; font-size: var(--fs-14); line-height: 1.35; }
-  .dir-sort { gap: 0; }
-  .dir-sort__label { width: 0; overflow: hidden; font-size: 0; }
-  select.dir-sort__select { padding-inline: 12px 34px; background-position: right 11px center; }
+  .dir-bar { gap: var(--s-2); }
+  .dir-count { flex: 1 0 calc(100% - 108px); min-width: 0; min-height: 0; font-size: var(--fs-14); line-height: 1.35; }
+  .dir-count.sr-only { flex: none; }
+  .dir-tools { display: contents; }
+  .dir-view button { padding: 0 14px; }
+  .dir-view button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dir-tools .dir-open { gap: 6px; padding: 0 11px 0 9px; font-size: var(--fs-13); }
+  .dir-note:not(:empty) { margin-top: 0; }
+  .dir-bar { justify-content: flex-start; }
+  /* The sort is a round button: an arrows icon with the (transparent) list over it; filled in when it was changed */
+  .dir-sort { --icon: 18px; position: relative; width: 44px; height: 44px; margin-left: auto; }
+  .dir-sort > .i { display: block; position: absolute; z-index: 1; inset: 0; margin: auto; color: var(--text-2); pointer-events: none; }
+  .dir-sort.is-set > .i { color: var(--teal-800); }
+  .dir-sort__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dir-sort select.dir-sort__select { width: 44px; padding: 0; border-radius: 50%; color: transparent; background-image: none !important; }
+  .dir-sort.is-set .dir-sort__select { border-color: var(--teal-300); background-color: var(--teal-100); }
+  .dir-sort__select option { color: var(--text); background: var(--surface); }
   /* Nothing found (the count is then only read out): nothing to sort either */
   .dir-bar:has(.dir-count.sr-only) .dir-sort { display: none; }
 }
@@ -3455,7 +3679,7 @@ select.input {
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .dir-chip:hover { background: var(--teal-100); border-color: var(--teal-300); }
-.dir-chip:hover .dir-chip__x { color: #fff; background: var(--teal-700); }
+.dir-chip:hover .dir-chip__x { color: #fff; background: var(--teal-fill); }
 .dir-clear {
   position: relative;
   min-height: 36px;
@@ -3575,6 +3799,9 @@ select.input {
   }
   .biz-card--result .biz-card__body { gap: 4px; min-width: 0; padding: 12px 14px 12px 12px; }
   .biz-card--result .biz-card__badges { position: static; justify-content: flex-start; gap: 6px; margin-bottom: 2px; }
+  .biz-card--result .heart { top: 1px; right: 1px; color: var(--text-3); background: none; }
+  .biz-card--result .heart[aria-pressed="true"] { color: var(--heart); }
+  .biz-card--result:has(> .heart) .biz-card__body > :first-child { padding-right: 28px; }
   .biz-card--result .badge { --icon: 12px; height: 24px; padding: 0 9px 0 7px; }
   .biz-card--result .badge--glass { color: var(--gray-700); background: var(--gray-100); box-shadow: inset 0 0 0 1px var(--line-strong); }
   .biz-card--result .biz-card__cat { gap: 6px; font-size: var(--fs-12); }
@@ -3759,9 +3986,9 @@ main:has(.place-hero) { min-height: calc(100vh - var(--header-h)); min-height: c
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .place-chip:hover { color: var(--teal-800); background: var(--teal-50); border-color: var(--teal-200); }
-.place-chip:hover .place-chip__count { color: #fff; background: var(--teal-700); }
+.place-chip:hover .place-chip__count { color: #fff; background: var(--teal-fill); }
 /* The page being shown */
-.place-chip[aria-current="page"] { color: #fff; background: var(--teal-800); border-color: var(--teal-800); box-shadow: none; }
+.place-chip[aria-current="page"] { color: #fff; background: var(--teal-fill-2); border-color: var(--teal-fill-2); box-shadow: none; }
 .place-chip[aria-current="page"] .place-chip__count { color: var(--teal-800); background: var(--surface); }
 
 @media (min-width: 768px) {
@@ -4183,7 +4410,7 @@ main:has(.place-hero) { min-height: calc(100vh - var(--header-h)); min-height: c
   transition: transform var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .info-faq__q:hover .info-faq__marker { background: var(--teal-100); }
-.info-faq__item[open] .info-faq__marker { transform: rotate(45deg); color: #fff; background: var(--teal-700); border-color: var(--teal-700); }
+.info-faq__item[open] .info-faq__marker { transform: rotate(45deg); color: #fff; background: var(--teal-fill); border-color: var(--teal-fill); }
 .info-faq__a { padding: 0 20px 20px; }
 @media (min-width: 768px) {
   .info-faq__q { padding: 14px 18px 14px 24px; font-size: var(--fs-17); }

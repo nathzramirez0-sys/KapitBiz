@@ -13,9 +13,9 @@ The menu: **Dashboard · Listings · + Add · Expiring · Payments · Locations 
 2. Agree on a package and tell them how to pay (GCash, Maya, bank transfer: whatever you put in `config.js`). **Before they pay**, tell them the refund rule:
    > You can cancel for a full refund until we publish your page. After that, payments are not refundable. Full terms: kapitbiz.pages.dev/terms
 3. Collect their details. A simple message template:
-   > Business name · Category · City/municipality · Address/landmark · Short description (1–2 lines) · Phone · Messenger link · Facebook page · Opening hours · Up to N photos · Your full name and contact (private, for renewals) · "I agree that KapitBiz may publish these business details."
+   > Business name · Category · City/municipality · Address/landmark · Short description (1–2 lines) · Phone · Messenger link · Facebook page · Opening hours · Price list (optional) · Up to N photos · Your full name and contact (private, for renewals) · "I agree that KapitBiz may publish these business details."
 4. **Get their consent in writing.** "Yes, I agree" in Messenger is fine. Screenshot or note it.
-5. Once paid, add the listing (below). Send them the link to their page.
+5. Once paid, add the listing (below). Send them the link to their page, and offer to print their **QR poster**.
 
 ## Add a business
 
@@ -24,10 +24,11 @@ The menu: **Dashboard · Listings · + Add · Expiring · Payments · Locations 
 | Section | What to fill in |
 |---|---|
 | **Business** | Name, category, city/municipality (type a few letters and pick from the list), address, short description (shown on cards), long description, tags such as `delivery, catering, GCash` |
-| **Web address** | Filled in automatically from the name, e.g. `/b/aling-nenas-carinderia-calamba`. Don't change it after you've shared the link. |
+| **Web address** | Filled in automatically from the name, e.g. `/b/aling-nenas-carinderia-calamba`. Don't change it after you've shared the link or printed the QR poster. |
 | **Contact buttons** | Phone, Messenger (username or `m.me/…` link), WhatsApp, Facebook page, website, public email. Leave blank whatever they don't have; blank buttons are hidden. |
 | **Hours** | Tick open days and set times. "Copy Monday to all days" saves time. For a lunch break, add a second time range. For overnight, e.g. 6 PM–2 AM, just enter it; it works. |
-| **Map** | Optional latitude/longitude. Right-click the spot in Google Maps and click the numbers to copy them. With them, the page shows a real map with a pin. Without them, it shows a simple drawing and "Map" searches the address. |
+| **Map location** | **Pick on the map**: it opens near the town. Move and zoom the map, then tap the right spot. You can still paste the two numbers from Google Maps. With a map location, the page shows a real map with a pin, and the listing can be found with **Near me** and on the map in the Directory. |
+| **Prices and notice** | Optional. **Price list:** what they sell and the price, one per row (up to 60); drag the dots to change the order, or **Paste a whole list** to fill it from a message (then press **Add these lines** and check them). A plain number gets the ₱ sign; "from ₱500" and "ask" work too. **Notice:** a short message at the top of their page, such as "Closed on January 1". Give it a last day and it disappears by itself. |
 | **Package & status** | Package, **Status** (Draft / Active / Hidden), **Start date**, **Expiry date**, and Featured if the package allows it |
 | **Owner (private)** | Owner's name, phone, Messenger, email, notes, **consent** tick and date. **Never shown on the website.** |
 
@@ -47,11 +48,28 @@ A listing that expires simply disappears from the site the next day (Philippine 
 
 You can't set a listing Active until the consent box is ticked.
 
+**Still missing** at the top of the form shows what the listing still needs: photos, opening hours, a map location, a short description or a way to contact them. Press one to go there. **Listings → Incomplete** shows every listing with something missing, and the Dashboard shows how many there are.
+
+## QR poster
+
+On a live listing, press **QR poster**. It opens a page to print (A4) with the name of the business and a QR code: customers point their phone at it and the page of the business opens. Choose English or Filipino, then **Print or save as PDF**. **QR code as picture** gives only the code, for a menu or a flyer.
+
+The code holds the web address of the listing, so don't change that address after printing. When the listing expires, the code leads to "Business not found" until it is renewed.
+
+## Views and taps
+
+The listing form has a part **Views and taps**: how many times the page was opened and how many times each button (Call, Messenger, Map…) was tapped in the last 30 days, with a bar for each day. **Copy for the owner** copies it as a short message. **Copy reminder** in Expiring adds it too: it is the best reason to renew.
+
+- It counts from the day this feature went live. There are no numbers from before.
+- Someone who opens the page twice in the same tab counts once. Robots don't count, and neither do you in the browser where you are signed in to the admin.
+- It is an honest estimate, not an exact number: a visitor can come back tomorrow or use another phone.
+
 ## Photos
 
 On a saved listing, scroll to **Photos** → **Add photos**.
 - Pick JPG, PNG or WebP. Phone photos are fine: they're shrunk in your browser to about 1200 px and saved as WebP before upload.
 - The number allowed depends on the package (no package 1, Basic 6, Featured 12; you can change these in **Packages**).
+- **Crop or rotate:** press it under a photo, drag the frame, or turn the photo, then save. **Card shape** is how the photo looks in the lists. Until you close or reload the admin, you can open it again and press **Whole photo** to undo a crop.
 - The **first photo is the cover**. Press **Make cover** on another photo to put it first.
 - **Change the order:** drag a photo by the dots under it (with the mouse or your finger), or use ↑ / ↓. It saves by itself.
 - Fill in the photo description ("Front of the store", "Bestseller: bulalo"). It helps blind visitors and Google.
@@ -60,8 +78,8 @@ On a saved listing, scroll to **Photos** → **Add photos**.
 ## Copy a listing (a second branch, or a similar business)
 
 Open the listing → at the bottom, **Copy this listing**. You get a new form, already filled in.
-- **Copied:** name, category, descriptions, tags, contact buttons, opening hours, package and the owner's contact details.
-- **Not copied:** the town, address and map location, photos, dates, Featured, your notes, payments and the **owner's consent**. Ask for consent again: the owner agreed to publish the first page, not this one.
+- **Copied:** name, category, descriptions, tags, contact buttons, opening hours, price list, package and the owner's contact details.
+- **Not copied:** the town, address and map location, photos, notice, dates, Featured, your notes, payments and the **owner's consent**. Ask for consent again: the owner agreed to publish the first page, not this one.
 - Nothing is saved until you press **Create listing**. The new one is a Draft, and the original does not change.
 
 ## Featured listings
@@ -121,6 +139,10 @@ All 1,642 cities and municipalities are already loaded. **Locations** lets you:
 - **Re-import from CSV** when the PSGC changes, e.g. a new city or a renamed municipality. See [LOCATIONS.md](LOCATIONS.md). Re-importing updates names and adds new places. It never deletes a place or touches listings.
 
 The public "Browse" menus only show places that have at least one live listing, so they fill up as you add businesses.
+
+## Light or dark
+
+**Auto · Light · Dark** is at the bottom of the menu (on a phone: **More**). Auto follows your phone or computer. It is only for the device you are on. Visitors have the same choice at the bottom of the website.
 
 ## Settings
 

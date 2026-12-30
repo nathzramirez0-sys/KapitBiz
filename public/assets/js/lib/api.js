@@ -29,8 +29,8 @@ async function request(url, init = {}) {
 }
 
 /** Call a database function, e.g. rpc('search_businesses', { p_q: 'lechon' }) */
-export function rpc(fn, args = {}, { signal } = {}) {
-  return request(`${BASE}/rest/v1/rpc/${encodeURIComponent(fn)}`, { method: 'POST', body: JSON.stringify(args), signal });
+export function rpc(fn, args = {}, { signal, keepalive = false } = {}) {
+  return request(`${BASE}/rest/v1/rpc/${encodeURIComponent(fn)}`, { method: 'POST', body: JSON.stringify(args), signal, keepalive });
 }
 
 /** Read a table, e.g. select('categories', 'select=id,name&is_active=eq.true&order=sort_order') */

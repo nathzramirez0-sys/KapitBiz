@@ -7,11 +7,13 @@ import { html, mount, safeUrl } from '../lib/html.js';
 import { rpc, photoUrl } from '../lib/api.js';
 import { setPage, absoluteUrl } from '../lib/seo.js';
 import { t, td } from '../i18n/index.js';
-import { telHref, whatsappHref, messengerHref, mailHref, mapHref } from '../lib/format.js';
+import { telHref, whatsappHref, messengerHref, mailHref, mapHref, priceText } from '../lib/format.js';
+import { countVisit } from '../lib/visits.js';
 import { DAYS, rangesFor, formatRanges, hasHours, manilaNow } from '../lib/hours.js';
 import { businessTitle, businessDescription, businessJsonLd, areaName } from '../lib/business-seo.js';
 import { breadcrumb, errorState, emptyState, setChrome, skeleton, skLine, skBox, times } from '../components/layout.js';
-import { statusPill, rowCard, directoryRowCard } from '../components/card.js';
+import { statusPill, rowCard, directoryRowCard, newBadge } from '../components/card.js';
+import { saveAction } from '../components/heart.js';
 import { categoryLook } from '../components/categories.js';
 import { openPhotos, canOpenPhotos } from '../components/photo-viewer.js';
 import { mapBox, startMap } from '../components/map.js';
@@ -48,6 +50,21 @@ function hoursPanel(hours) {
       </table>
       ${hours.note ? html`<p class="note note--owner">${icon('info')}<span>${hours.note}</span></p>` : ''}
       <p class="note">${icon('globe')}<span>${t('business.hoursNote')}</span></p>
+    </section>`;
+}
+
+const PRICES_FIRST = 12;   // a longer list folds the rest away
+const priceRow = (p) => html`<li><span>${p.name}</span><span class="prices__price">${priceText(p.price) || t('business.pricesAsk')}</span></li>`;
+/** Price list (or menu). */
+function pricesPanel(list) {
+  const rest = list.length > PRICES_FIRST + 3 ? list.slice(PRICES_FIRST) : [];
+  return html`
+    <section class="panel" aria-labelledby="prices-title">
+      ${panelHead('prices-title', 'shopping-bag', t('business.pricesTitle'))}
+      <ul class="list-reset prices">${(rest.length ? list.slice(0, PRICES_FIRST) : list).map(priceRow)}</ul>
+      ${rest.length ? html`<details class="prices__more"><summary>${t('business.pricesMore', { count: list.length })}${icon('chevron-down')}</summary>
+        <ul class="list-reset prices">${rest.map(priceRow)}</ul></details>` : ''}
+      <p class="note">${icon('info')}<span>${t('business.pricesNote')}</span></p>
     </section>`;
 }
 
@@ -110,7 +127,8 @@ const pageSkeleton = () => skeleton(html`
     </div>
   </div>`);
 
-const act = (href, label, iconName, external = true) => (href ? html`<li><a class="act" href="${href}"${external
+/** kind: what a tap counts as (lib/visits.js). */
+const act = (href, label, iconName, kind, external = true) => (href ? html`<li><a class="act" href="${href}" data-tap="${kind}"${external
   ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(iconName)}<span class="act__label">${label}</span>${external
   ? html`<span class="sr-only"> ${t('business.newTab')}</span>` : ''}</a></li>` : '');
 
@@ -166,6 +184,13 @@ export async function businessPage({ params, signal }) {
   }
 
   drawBusiness(main, b, { signal });
+
+  // Views and taps, for the owner: one number per day, nothing about the visitor
+  countVisit(b.id, 'view');
+  main.addEventListener('click', (e) => {
+    const tap = e.target.closest('[data-tap]');
+    if (tap) countVisit(b.id, tap.dataset.tap);
+  }, { signal });
 }
 
 /** Draws the page of b (the shape of get_business()). preview: for the admin's Preview tab (admin/preview.js). */
@@ -197,10 +222,10 @@ export function drawBusiness(main, b, { signal, preview = false }) {
 
   // Call and chat: the first one present gets the mango colour
   const mainActions = [
-    tel && { href: tel, label: t('business.call'), icon: 'phone', external: false },
-    chat && { href: chat, label: chatLabel, icon: chatIcon, external: true },
+    tel && { href: tel, label: t('business.call'), icon: 'phone', kind: 'call', external: false },
+    chat && { href: chat, label: chatLabel, icon: chatIcon, kind: messenger ? 'messenger' : 'whatsapp', external: true },
   ].filter(Boolean);
-  const mainButton = (a, i) => html`<a class="btn ${i === 0 ? 'btn--primary' : 'btn--glass'} btn--lg" href="${a.href}"${a.external
+  const mainButton = (a, i) => html`<a class="btn ${i === 0 ? 'btn--primary' : 'btn--glass'} btn--lg" href="${a.href}" data-tap="${a.kind}"${a.external
     ? html` target="_blank" rel="noopener nofollow"` : ''}>${icon(a.icon)}${a.label}${a.external
     ? html`<span class="sr-only"> ${t('business.newTab')}</span>` : ''}</a>`;
 
@@ -224,6 +249,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
             <div class="biz-id__badges">
               <span class="badge badge--category">${icon(look.icon)}${td(b.category.name)}</span>
               ${b.is_featured ? html`<span class="badge badge--featured">${icon('sparkles')}${t('common.featured')}</span>` : ''}
+              ${newBadge(b)}
               ${b.is_sample ? html`<span class="badge badge--glass">${icon('info')}${t('common.sample')}</span>` : ''}
             </div>
             <h1 class="biz-title" id="biz-title">${b.name}</h1>
@@ -234,12 +260,13 @@ export function drawBusiness(main, b, { signal, preview = false }) {
             <div class="actions" role="group" aria-label="${t('business.contactTitle')}">
               ${mainActions.length ? html`<div class="actions__main">${mainActions.map(mainButton)}</div>` : ''}
               <ul class="list-reset actions__more" aria-label="${t('business.moreContact')}">
-                ${messenger ? act(whatsapp, t('business.whatsapp'), 'message-square') : ''}
-                ${act(facebook, t('business.facebook'), 'facebook')}
-                ${act(website, t('business.website'), 'globe')}
-                ${act(email, t('business.email'), 'mail', false)}
-                ${act(map, t('business.map'), 'navigation')}
-                <li><button class="act" type="button" id="share-btn">${icon('share-2')}<span class="act__label">${t('business.share')}</span></button></li>
+                ${messenger ? act(whatsapp, t('business.whatsapp'), 'message-square', 'whatsapp') : ''}
+                ${act(facebook, t('business.facebook'), 'facebook', 'facebook')}
+                ${act(website, t('business.website'), 'globe', 'website')}
+                ${act(email, t('business.email'), 'mail', 'email', false)}
+                ${act(map, t('business.map'), 'navigation', 'map')}
+                ${preview ? '' : saveAction(b)}
+                <li><button class="act" type="button" id="share-btn" data-tap="share">${icon('share-2')}<span class="act__label">${t('business.share')}</span></button></li>
               </ul>
               <p class="sr-only" role="status" id="share-status"></p>
             </div>
@@ -252,6 +279,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
     <div class="biz-body">
       <div class="container">
         ${b.is_sample ? html`<p class="notice biz-notice">${t('business.sampleNote')}</p>` : ''}
+        ${b.notice ? html`<p class="biz-news">${icon('megaphone')}<span><strong>${t('business.noticeLabel')}</strong>${b.notice}</span></p>` : ''}
         <div class="biz-layout">
           <div class="stack">
             ${b.short_description || b.description ? html`<section class="panel" aria-labelledby="about-title">
@@ -259,6 +287,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
               ${b.short_description ? html`<p class="lead">${b.short_description}</p>` : ''}
               ${b.description ? html`<p class="body-text">${b.description}</p>` : ''}
             </section>` : ''}
+            ${b.price_list?.length ? pricesPanel(b.price_list) : ''}
             ${b.tags?.length ? html`<section class="panel" aria-labelledby="tags-title">
               ${panelHead('tags-title', 'tag', t('business.servicesTitle'))}
               <ul class="list-reset tags">${b.tags.map((tag) => html`<li><a class="tag" href="/directory?q=${encodeURIComponent(tag)}">${icon('check')}${tag}</a></li>`)}</ul>
@@ -271,7 +300,7 @@ export function drawBusiness(main, b, { signal, preview = false }) {
                   <address class="addr__lines">
                     ${b.address ? html`<strong>${b.address}</strong><span>${place}</span>` : html`<strong>${place}</strong>`}
                   </address>
-                  <a class="btn" href="${map}" target="_blank" rel="noopener nofollow">${icon('navigation')}${t('business.openInMaps')}${icon('arrow-up-right')}<span class="sr-only"> ${t('business.newTab')}</span></a>
+                  <a class="btn" href="${map}" data-tap="map" target="_blank" rel="noopener nofollow">${icon('navigation')}${t('business.openInMaps')}${icon('arrow-up-right')}<span class="sr-only"> ${t('business.newTab')}</span></a>
                 </div>
               </div>
             </section>` : ''}

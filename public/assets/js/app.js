@@ -5,10 +5,13 @@ import { route, start } from './lib/router.js';
 import { isDemo } from './lib/api.js';
 import { t, lang, loadLanguage, chooseLanguage } from './i18n/index.js';
 import { header, footer, markActiveNav, setChrome } from './components/layout.js';
+import { listenForHearts } from './components/heart.js';
 import { homePage } from './pages/home.js';
 import { directoryPage } from './pages/directory.js';
 import { businessPage } from './pages/business.js';
 import { placePage } from './pages/place.js';
+import { listenForLook } from './lib/look.js';
+import { savedPage } from './pages/saved.js';
 import { packagesPage, contactPage, aboutPage, faqPage, termsPage, privacyPage } from './pages/info.js';
 import { notFoundPage } from './pages/notfound.js';
 
@@ -37,6 +40,7 @@ route('/about', page(aboutPage));
 route('/faq', page(faqPage));
 route('/terms', page(termsPage));
 route('/privacy', page(privacyPage));
+route('/saved', page(savedPage));
 route('/404', page(notFoundPage));
 route('/:area', page(placePage));
 route('/:area/:city', page(placePage));
@@ -55,6 +59,9 @@ async function boot() {
     const btn = e.target.closest('button[data-lang]');
     if (btn && btn.dataset.lang !== lang) chooseLanguage(btn.dataset.lang);
   });
+
+  listenForHearts();
+  listenForLook();
 
   // Motion (lib/motion.js: page cross-fades, compact header, nav indicators, reveal on scroll) is
   // optional: it loads on its own, so if it fails to load or to start, the site still works.
