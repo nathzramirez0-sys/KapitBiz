@@ -10,10 +10,12 @@
  * labelClass / inputClass let a page use its own field look (the home hero uses
  * 'search__label' / 'search__input', the directory 'dir-search__label' / 'dir-search__input');
  * the defaults match the admin forms. kindIcons adds a small place-kind icon to each suggestion
- * (styled in the public site CSS only, so the admin leaves it off).
+ * (styled in the public site CSS only, so the admin leaves it off). nearMe: the page understands "near me" as a
+ * place, so the field does not call it unknown.
  */
 import { html } from '../lib/html.js';
 import { rpc } from '../lib/api.js';
+import { onlyNear } from '../lib/where-words.js';
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { combo } from './combo.js';
@@ -30,12 +32,14 @@ export function placeSearch(container, {
   labelClass = 'field-label',
   inputClass = 'input',
   kindIcons = false,
+  nearMe = false,
 } = {}) {
   let value = initial;
   const box = combo(container, {
     id: `place-${++seq}`, label, placeholder, labelClass, inputClass, icons: kindIcons,
     attrs: required ? html`required` : '',
     load: async (q, signal) => {
+      if (nearMe && onlyNear(q)) return null;
       const items = await fetcher(q, signal);
       return kinds ? items.filter((p) => kinds.includes(p.kind)) : items;
     },

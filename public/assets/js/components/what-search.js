@@ -3,6 +3,7 @@
 import { html } from '../lib/html.js';
 import { rpc, getCategories } from '../lib/api.js';
 import { placeLabel } from '../lib/format.js';
+import { splitNear, searchWords } from '../lib/where-words.js';
 import { t, td } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { categoryLook } from './categories.js';
@@ -26,19 +27,21 @@ export function suggestions(typed, categories, rows) {
       place: placeLabel(b.location_name, b.province_name, b.region_name) }))];
 }
 
-/** Draws the field in container. onChoose gets { kind: 'category'|'service'|'business', name, slug }. */
+/** Draws the field in container. onChoose gets { kind: 'category'|'service'|'business', name, slug, near }; near: "near me" was typed too. */
 export function whatSearch(container, { id, value = '', labelClass, inputClass, onChoose }) {
   const box = combo(container, {
     id, label: t('search.whatLabel'), placeholder: t('search.whatPlaceholder'), labelClass, inputClass, icons: true,
     attrs: html`name="q" enterkeyhint="search"`,
-    load: async (q, signal) => {
+    load: async (typed, signal) => {
+      const q = searchWords(splitNear(typed).q);
+      if (q.length < 2) return null;   // only "near me" so far
       const [cats, rows] = await Promise.all([getCategories().catch(() => []), rpc('search_businesses', { p_q: q, p_limit: 12 }, { signal })]);
       return suggestions(q, cats, rows);
     },
     draw: (s) => html`<span class="combo-icon" aria-hidden="true">${icon(s.icon)}</span><span class="combo-name">${s.name}</span>
       <span class="combo-context">${s.kind === 'business' ? s.place : t(`search.${s.kind}`)}</span>`,
     found: (n) => (n === 1 ? t('search.foundOne') : t('search.found', { count: n })),
-    onChoose: (s) => { box.input.value = s.kind === 'service' ? s.name : ''; onChoose(s); },
+    onChoose: (s) => { const { near } = splitNear(box.input.value); box.input.value = s.kind === 'service' ? s.name : ''; onChoose({ ...s, near }); },
   });
   box.input.value = value;
   return { input: box.input, close() { box.cancel(); box.close(); } };

@@ -169,6 +169,8 @@ export default {
     nearFinding: 'Hinahanap kung nasaan ka…',
     nearNote: 'Pinakamalapit muna, sukat nang diretso. Mga negosyong may lokasyon sa mapa lang ang nandito. Hindi umaalis sa device mo ang eksaktong lokasyon mo.',
     nearDenied: 'Hindi ibinigay ng browser mo ang lokasyon mo. Payagan ang location para sa site na ito sa settings ng browser mo, tapos subukan ulit, o pumili ng lugar sa itaas.',
+    nearTap: 'Para makita muna ang pinakamalapit, i-tap ang Malapit sa akin.',
+    nearNone: 'Wala pa sa mapa ang mga ito, kaya hindi sila nakaayos ayon sa layo.',
     nearFailed: 'Hindi namin mahanap kung nasaan ka. Subukan ulit, o pumili ng lugar sa itaas.',
     emptyNear: 'Mga negosyong may lokasyon sa mapa lang ang lumalabas dito, at walang tumugma sa kanila.',
     viewLabel: 'Ipakita ang mga resulta bilang',

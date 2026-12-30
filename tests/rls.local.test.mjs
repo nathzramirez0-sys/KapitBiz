@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createLocalDb, asRole, read } from './support/local-db.mjs';
 import { DAYS, openStatus } from '../public/assets/js/lib/hours.js';
 import { distanceKm } from '../public/assets/js/lib/distance.js';
+import { splitNear, searchWords } from '../public/assets/js/lib/where-words.js';
 import { missingInfo } from '../public/assets/js/admin/missing.js';
 import fil from '../public/assets/js/i18n/fil.js';
 
@@ -343,6 +344,14 @@ test('price list and notice: shown on the page, searchable, and a notice ends af
   await assert.rejects(set('notice = $1', ['x'.repeat(161)]), /check constraint/);
   await set('price_list = null, notice = null, notice_until = null');
   assert.deepEqual(await found('zinigang'), []);
+});
+
+test('a search with "near me", "in" or "sa" finds what the search without it finds', async () => {
+  const found = async (typed) => (await asRole(db, 'anon', null, (tx) => tx.query('select slug from public.search_businesses(p_q => $1)', [searchWords(splitNear(typed).q)]))).rows.map((r) => r.slug);
+  const lechon = await found('lechon');
+  assert.ok(lechon.length, 'the sample data has a lechon place');
+  for (const typed of ['lechon near me', 'nearest lechon', 'lechon malapit sa akin', 'lechon na malapit sa akin', 'lechon near me sa Cebu', 'lechon near cebu', 'lechon in cebu', 'lechon malapit sa cebu']) assert.deepEqual(await found(typed), lechon, typed);
+  assert.deepEqual(await found('lechon in baguio'), [], 'the place still counts');
 });
 
 test('what is missing: the database and the listing form say the same', async () => {

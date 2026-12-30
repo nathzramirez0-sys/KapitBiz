@@ -10,6 +10,7 @@ import { setPage } from '../lib/seo.js';
 import { setQuery, navigate } from '../lib/router.js';
 import { canLocate, findMe, findMeQuietly } from '../lib/near.js';
 import { byDistance, roundSpot } from '../lib/distance.js';
+import { splitNear, onlyNear, searchWords } from '../lib/where-words.js';
 import { t, td } from '../i18n/index.js';
 import { showResults, resultsPlaceholder } from '../components/results.js';
 import { placeSearch } from '../components/place-search.js';
@@ -27,10 +28,11 @@ export async function directoryPage({ query, signal }) {
   setPage({ title: t('directory.title'), description: t('meta.defaultDescription'), path: '/directory' });
 
   const sortParam = query.get('sort');
+  const typed = splitNear(query.get('q'));   // "lechon near me" = lechon, with Near me on
   const state = {
-    q: (query.get('q') || '').trim(),
+    q: typed.q,
     category: query.get('category') || '',
-    sort: query.get('near') === '1' && canLocate() ? 'distance'
+    sort: (typed.near || query.get('near') === '1') && canLocate() ? 'distance'
       : SORTS.some(([v]) => v === sortParam && v !== 'distance') ? sortParam : 'relevance',
     open: query.get('open') === '1', // only businesses open right now (Philippine time)
     view: query.get('view') === 'map' ? 'map' : 'list',
@@ -113,20 +115,28 @@ export async function directoryPage({ query, signal }) {
       if (s.kind === 'business') { navigate(`/b/${encodeURIComponent(s.slug)}`); return; }
       if (s.kind === 'category') state.category = s.slug;
       state.q = qInput.value.trim();
+      if (s.near) nearByWords();
       run();
     },
   });
   const qInput = what.input;
+  /** Take over what is typed. A "near me" in it leaves the field and turns Near me on. */
+  const takeWords = () => {
+    const { q, near } = splitNear(qInput.value);
+    state.q = q;
+    if (near) { qInput.value = q; nearByWords(); }
+  };
 
   const place = placeSearch($('#dir-place'), {
     labelClass: 'dir-search__label',
     inputClass: 'dir-search__input',
     kindIcons: true,
+    nearMe: true,
     onSelect: (p) => {
       clearPlaceMsg();
       if (!p) return; // an emptied field applies on Search
       state.place = p;
-      state.q = qInput.value.trim();
+      takeWords();
       if (ready) run();
     },
   });
@@ -178,33 +188,41 @@ export async function directoryPage({ query, signal }) {
   let spot = null;     // where the visitor is, once they asked for "Near me"
   let looking = 0;     // the number of the question that is still open
   let asked = 0;
-  let problem = '';    // why Near me did not work, when that was before the first search
+  let problem = '';    // why Near me did not work, for the next search to say
+  let byPage = state.sort === 'distance';   // Near me was turned on by typed words or a link, not by a tap
+  let said = '';
+  const say = (key) => { said = key; note.textContent = key && t(key); };   // the line under the buttons
   const stopLooking = () => { looking = 0; nearBtn?.removeAttribute('aria-busy'); };
-  /** Near me: ask the browser where we are, then sort by distance. Without an answer nothing changes. */
-  async function nearMe() {
+  /** Near me: ask the browser where we are, then sort by distance. Without an answer nothing changes.
+   *  quiet: no question, only a position the visitor allowed before. */
+  async function nearMe({ quiet = false } = {}) {
     const mine = looking = asked += 1;
     nearBtn.setAttribute('aria-busy', 'true');
-    note.textContent = t('directory.nearFinding');
+    say('directory.nearFinding');
     let here; let failed;
-    try { here = await findMe(); } catch (err) { failed = err.code === 1 ? 'directory.nearDenied' : 'directory.nearFailed'; }
+    try { here = await (quiet ? findMeQuietly() : findMe()); if (!here) failed = 'directory.nearTap'; }
+    catch (err) { failed = err.code === 1 ? 'directory.nearDenied' : 'directory.nearFailed'; }
     if (signal.aborted || looking !== mine) return;   // something else was chosen in the meantime
     stopLooking();
     if (failed) {
       sortSel.value = state.sort;
-      note.textContent = t(failed);
+      say(failed);
       if (!ready) problem = failed;
       return;
     }
     spot = here;
+    byPage = quiet;
     state.sort = 'distance';
     if (ready) run(); else showSort();
   }
+  // (a lookup that is still open, for example after a tap, goes on and counts for the new search too)
+  const nearByWords = () => { if (canLocate() && state.sort !== 'distance' && !looking) nearMe({ quiet: true }); };
   const showSort = () => {
     const near = state.sort === 'distance';
     sortSel.value = state.sort;
     $('.dir-sort').classList.toggle('is-set', !['relevance', 'distance'].includes(state.sort));
     nearBtn?.setAttribute('aria-pressed', String(near));
-    if (!looking) note.textContent = near ? t('directory.nearNote') : problem && t(problem);
+    if (!looking) say(near ? 'directory.nearNote' : problem);
   };
   const setSort = (sort) => {
     if (sort === 'distance') { nearMe(); return; }
@@ -330,7 +348,7 @@ export async function directoryPage({ query, signal }) {
     const near = state.sort === 'distance';
     const about = near && roundSpot(spot);   // only this leaves the browser
     const args = {
-      p_q: state.q || null,
+      p_q: searchWords(state.q) || null,
       p_region_id: p?.kind === 'region' ? p.id : null,
       p_province_id: p?.kind === 'province' ? p.id : null,
       p_location_id: p?.kind === 'city' ? p.id : null,
@@ -340,9 +358,16 @@ export async function directoryPage({ query, signal }) {
       ...(near && { p_lat: about.lat, p_lng: about.lng }),
     };
     if (onMap) await showOnMap(args, ctl.signal);
-    else await showResults(resultsEl, args, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView(),
-      emptyTitle: t(state.open && !near ? 'directory.emptyOpenTitle' : 'directory.emptyTitle'),
-      ...(near && { pageSize: 60, arrange: (rows) => byDistance(rows, spot) }) });
+    else {
+      const found = await showResults(resultsEl, args, { signal: ctl.signal, count: countEl, keep: true, empty: emptyView(),
+        emptyTitle: t(state.open && !near ? 'directory.emptyOpenTitle' : 'directory.emptyTitle'),
+        ...(near && { pageSize: 60, arrange: (rows) => byDistance(rows, spot) }) });
+      if (near && byPage && found.none && !ctl.signal.aborted) {   // nobody tapped Near me: better in any order than nothing
+        state.sort = 'relevance';
+        problem = 'directory.nearNone';
+        run();
+      } else if (found.none && !ctl.signal.aborted && ['directory.nearTap', 'directory.nearNone'].includes(said)) say('');   // nothing to sort
+    }
     signal.removeEventListener('abort', stop);
   }
   async function showOnMap(args, stopped) {
@@ -375,7 +400,10 @@ export async function directoryPage({ query, signal }) {
     place.close();
     const typed = place.input.value.trim();
     let chosen = place.value;
-    if (!chosen && typed) {
+    if (!chosen && onlyNear(typed)) {   // "near me" as the place
+      place.clear();
+      nearByWords();
+    } else if (!chosen && typed) {
       try {
         [chosen] = typed.length >= 2 ? await rpc('search_places', { p_q: typed, p_limit: 1 }, { signal }) : [];
       } catch (err) {
@@ -392,7 +420,7 @@ export async function directoryPage({ query, signal }) {
       }
       place.set(chosen);
     }
-    state.q = qInput.value.trim();
+    takeWords();
     state.place = chosen || null;
     run();
   });
@@ -435,11 +463,11 @@ export async function directoryPage({ query, signal }) {
   renderCats(cats);
   revealActiveCat();
   if (quietly) {
-    if (state.sort === 'distance') note.textContent = t('directory.nearFinding');
+    if (state.sort === 'distance') say('directory.nearFinding');
     const here = await quietly;
     if (signal.aborted) return;
     spot ??= here;
-    if (state.sort === 'distance' && !spot) state.sort = 'relevance';   // a shared link: only the button may ask
+    if (state.sort === 'distance' && !spot) { state.sort = 'relevance'; problem = 'directory.nearTap'; }   // only the button may ask
   }
   ready = true;
   await run();

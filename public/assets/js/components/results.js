@@ -34,7 +34,7 @@ const setCount = (el, text, { hidden = false } = {}) => {
 };
 
 /**
- * showResults(container, args, options) -> Promise<{ total }>
+ * showResults(container, args, options) -> Promise<{ total, none }>; none: the search worked and nothing matches
  * args are search_businesses parameters (p_q, p_region_id, ...).
  * options:
  *   signal  aborts the requests (a newer search or leaving the page)
@@ -51,6 +51,7 @@ const setCount = (el, text, { hidden = false } = {}) => {
 export async function showResults(container, args, { signal, empty, emptyTitle = t('directory.emptyTitle'), count = null, keep = false, arrange = null, pageSize = config.site.pageSize, card = resultCard } = {}) {
   let offset = 0;
   let total = 0;
+  let none = false;
   let loaded = [];
   let grid; let status; let more; let moreText; let countEl = count;
 
@@ -109,7 +110,8 @@ export async function showResults(container, args, { signal, empty, emptyTitle =
       } else append(grid, items(rows));
       offset += rows.length;
       status.replaceChildren();
-      if (total === 0) {
+      none = total === 0;
+      if (none) {
         setCount(countEl, emptyTitle, { hidden: true });
         mount(status, empty || emptyState(emptyTitle, t('directory.emptyText')));
         return;
@@ -136,5 +138,5 @@ export async function showResults(container, args, { signal, empty, emptyTitle =
     }
   }
   await loadPage();
-  return { get total() { return total; } };
+  return { get total() { return total; }, get none() { return none; } };
 }

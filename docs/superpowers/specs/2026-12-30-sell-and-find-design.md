@@ -38,6 +38,10 @@ Date: 2026-12-30. All 14 items of the agreed list ("build all").
   body, never in the address bar, and it is not stored. The list is then put in exact order in the browser.
 - Only listings with a map location. "Featured first" does not apply here: nearest is nearest.
 - `Permissions-Policy` changes from `geolocation=()` to `geolocation=(self)`.
+- "lechon near me" typed as a search (also "nearby", "malapit sa akin", or as the place) looks for "lechon" with Near me on
+  (`lib/where-words.js`). It never makes the browser ask: without an earlier permission a line says to tap Near me. If
+  nothing that matches has a map location, the matches are shown in the normal order.
+- Words that only say where ("in", "sa", "near") are not sent to the search: it wants every word inside the listing.
 
 ## 6. Suggestions
 

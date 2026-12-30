@@ -5,6 +5,7 @@ import { distanceKm, roundSpot, byDistance } from '../public/assets/js/lib/dista
 import { isNew, distanceText } from '../public/assets/js/lib/format.js';
 import { toPixels, toSpot } from '../public/assets/js/components/map.js';
 import { fitTo, groupPins } from '../public/assets/js/components/tile-map.js';
+import { splitNear, searchWords, onlyNear } from '../public/assets/js/lib/where-words.js';
 
 globalThis.location ??= new URL('https://kapitbiz.pages.dev/');   // lib/api.js looks at the address when it loads
 const { starts, suggestions } = await import('../public/assets/js/components/what-search.js');
@@ -120,4 +121,37 @@ test('colors: only light and dark count, everything else follows the device', ()
   kept.clear(); assert.equal(look(), 'auto');
   kept.set('kb-theme', 'dark'); assert.equal(look(), 'dark');
   kept.set('kb-theme', 'pink'); assert.equal(look(), 'auto');
+});
+
+test('"near me" in a search: the words go, the wish stays', () => {
+  for (const [typed, q] of [
+    ['lechon near me', 'lechon'], ['Lechon Near Me?', 'Lechon'], ['near me', ''], ['near me lechon', 'lechon'], ['  lechon   near-me ', 'lechon'],
+    ['resorts nearby', 'resorts'], ['nearest pharmacy', 'pharmacy'], ['coffee shop close to me', 'coffee shop'], ['salon around here', 'salon'],
+    ['lechon malapit sa akin', 'lechon'], ["lechon malapit sa 'kin", 'lechon'], ['Malapit na botika', 'botika'], ['kainan malapit dito', 'kainan'],
+    ['lechon na malapit sa akin', 'lechon'], ['malapit sa akin na lechon', 'lechon'], ['kainan na malapit dito', 'kainan'], ['botika na malapit', 'botika'],
+    ['lechon sa malapit dito', 'lechon'], ['lechon malapit saken', 'lechon'], ['near me in Cebu', 'Cebu'], ['lechon near me sa Cebu', 'lechon Cebu'],
+    ['lechon near to me', 'lechon'], ['the nearest lechon', 'lechon'], ['Drive In near me', 'Drive In'],
+    ['pinakamalapit na vulcanizing', 'vulcanizing'], ['hotel in bohol near me', 'hotel in bohol'],
+  ]) assert.deepEqual(splitNear(typed), { q, near: true }, typed);
+});
+
+test('"near" with a place, and names that only look like it, are not "near me"', () => {
+  for (const typed of ['lechon near cebu', 'lechon malapit sa cebu', 'botika na malapit sa cebu', 'lechon', 'Mear Mechanics', 'me', 'Nearline Supplies', 'near', '']) {
+    assert.deepEqual(splitNear(typed), { q: typed, near: false }, typed);
+  }
+  for (const v of [null, undefined]) assert.deepEqual(splitNear(v), { q: '', near: false });
+});
+
+test('"near me" as the place: only when nothing else is there', () => {
+  for (const typed of ['near me', 'Malapit sa akin', 'nearby']) assert.equal(onlyNear(typed), true, typed);
+  for (const typed of ['cebu', 'near cebu', 'near me cebu', '', null]) assert.equal(onlyNear(typed), false, String(typed));
+});
+
+test('words that only say where are not looked for, unless there is nothing else', () => {
+  for (const [typed, sent] of [
+    ['lechon near cebu', 'lechon cebu'], ['lechon in cebu', 'lechon cebu'], ['lechon sa Cebu', 'lechon Cebu'], ['lechon malapit sa cebu', 'lechon cebu'],
+    ['hotel near the beach', 'hotel beach'], ['near cebu', 'cebu'], ['botika na malapit sa cebu', 'botika cebu'], ['kape at tinapay', 'kape tinapay'],
+    ['lechon cebu', 'lechon cebu'], ['SA Motors', 'SA Motors'], ['Drive In', 'Drive In'], ['The Coffee Bean', 'The Coffee Bean'],
+    ['near', 'near'], ['in', 'in'], ['sa', 'sa'], ['', ''],
+  ]) assert.equal(searchWords(typed), sent, typed);
 });

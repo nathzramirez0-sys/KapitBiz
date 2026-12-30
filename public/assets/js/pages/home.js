@@ -7,6 +7,7 @@ import { setPage } from '../lib/seo.js';
 import { t, td } from '../i18n/index.js';
 import { navigate } from '../lib/router.js';
 import { placeLabel } from '../lib/format.js';
+import { onlyNear } from '../lib/where-words.js';
 import { config } from '../config.js';
 import { placeSearch } from '../components/place-search.js';
 import { whatSearch } from '../components/what-search.js';
@@ -239,11 +240,11 @@ export async function homePage({ signal }) {
     </section>`);
 
   // ---- Search (same behaviour as before: a place alone opens its page) ----
-  const place = placeSearch(main.querySelector('#home-place'), { labelClass: 'search__label', inputClass: 'search__input' });
+  const place = placeSearch(main.querySelector('#home-place'), { labelClass: 'search__label', inputClass: 'search__input', nearMe: true });
   const what = whatSearch(main.querySelector('#home-what'), { id: 'home-q', labelClass: 'search__label', inputClass: 'search__input',
-    onChoose: (s) => (s.kind === 'business' ? navigate(`/b/${encodeURIComponent(s.slug)}`) : search({ category: s.kind === 'category' ? s.slug : '' })) });
+    onChoose: (s) => (s.kind === 'business' ? navigate(`/b/${encodeURIComponent(s.slug)}`) : search({ category: s.kind === 'category' ? s.slug : '', near: s.near })) });
   main.querySelector('#home-search').addEventListener('submit', (e) => { e.preventDefault(); what.close(); search(); });
-  function search({ category = '' } = {}) {
+  function search({ category = '', near = false } = {}) {
     const q = what.input.value.trim();
     const p = place.value;
     if (p && !q && !category) {
@@ -253,6 +254,7 @@ export async function homePage({ signal }) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (category) params.set('category', category);
+    if (near || (!p && onlyNear(place.input.value))) params.set('near', '1');
     if (p?.kind === 'city') params.set('city', p.id);
     if (p?.kind === 'province') params.set('province', p.area_slug);
     if (p?.kind === 'region') params.set('region', p.area_slug);

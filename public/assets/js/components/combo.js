@@ -8,7 +8,7 @@ const PAUSE = 200;     // ms after the last key
 /**
  * combo(container, options) draws the label, the field and its list. Options:
  *   id, label, placeholder, labelClass, inputClass, icons (the list has an icon column), attrs (html`` for the input)
- *   load(text, signal)  -> the suggestions (a promise)
+ *   load(text, signal)  -> the suggestions (a promise), or null: this text needs none, so the list stays closed
  *   draw(item)          -> html`` for one suggestion
  *   none                what the list says without suggestions; without it the list just closes
  *   found(n)            what screen readers hear when the list opens
@@ -78,7 +78,8 @@ export function combo(container, { id, label, placeholder, labelClass = 'field-l
       try {
         const got = await load(q, signal);
         if (signal.aborted) return;
-        items = got;
+        items = got || [];
+        if (!got) { close(); status.textContent = ''; return; }
         if (document.activeElement === input) show();
       } catch (e) { if (e.name !== 'AbortError') close(); }
     }, PAUSE);

@@ -169,6 +169,8 @@ export default {
     nearFinding: 'Finding where you are…',
     nearNote: 'Nearest first, in a straight line. Only businesses with a map location are here. Your exact position stays on your device.',
     nearDenied: 'Your browser did not share where you are. Allow location for this site in your browser settings, then try again, or choose a place above.',
+    nearTap: 'To see the nearest first, tap Near me.',
+    nearNone: 'None of these have a map location yet, so they are not sorted by distance.',
     nearFailed: 'We could not find where you are. Try again, or choose a place above.',
     emptyNear: 'Near me only shows businesses with a map location, and none of them match.',
     viewLabel: 'Show the results as',
@@ -528,7 +530,7 @@ export default {
           <li>We do not use advertising or tracking tools, and we never sell information.</li>
           <li>The site itself sets no cookies. While a tab is open, it keeps a few things in your browser, such as the lists of places and categories and where you scrolled to, so pages load faster. They are deleted when you close the tab. If you change the language or the colors, or save a business with the heart, your browser also remembers that until you clear your browsing data. The list of businesses you saved is kept in your browser, not by us: when you open Saved, your browser sends us only their listing numbers, so the page can show them.</li>
           <li>We count how many times each business page is opened and how many times its buttons, such as Call or Map, are tapped. We keep only a total per business and per day, not who you are, your IP address or your device, and we share these totals with the owner of that business.</li>
-          <li>If you tap Near me, your browser first asks for your permission. Your exact position stays on your device. We get only a rounded one, to about one kilometer, to find the closest businesses, and we do not keep it. Once you have allowed it, a Directory page that opens with Near me already on (a reload, a bookmark or a link) uses your position in the same way without asking again.</li>
+          <li>If you tap Near me, your browser first asks for your permission. Your exact position stays on your device. We get only a rounded one, to about one kilometer, to find the closest businesses, and we do not keep it. Once you have allowed it, a Directory page that opens with Near me already on (a reload, a bookmark, a link, or a search with words like “near me”) uses your position in the same way without asking again.</li>
           <li>Some business pages and the map in the Directory show map pictures. Your browser gets them straight from OpenStreetMap (run by the OpenStreetMap Foundation), which can then see your IP address and that you came from {brand}. If you use Near me on the map, the pictures are of the area around you, so they can also tell roughly where you are.</li>
           <li>Our hosting provider (Cloudflare) and database provider (Supabase) handle technical information such as your IP address, browser type and the pages you open, to deliver the site and protect it from abuse. Cloudflare may set a cookie for that purpose.</li>
           <li>When you tap Call, Messenger, WhatsApp, Map or a business's website, you leave {brand}. What you send there goes to the business or to that service (such as Meta or Google), not to us.</li>
