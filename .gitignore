@@ -27,6 +27,22 @@ dist/
 data/psgc/raw/
 *.xlsx
 
+# ---- Papers, videos and loose pictures: the repository is public, and the website does not use them ----
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.odt
+*.mp4
+*.mov
+*.webm
+/*.jpg
+/*.jpeg
+/*.png
+/*.webp
+/*.heic
+
 # ---- Editors / OS ----
 .DS_Store
 Thumbs.db
