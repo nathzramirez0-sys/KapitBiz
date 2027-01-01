@@ -217,7 +217,10 @@ begin
 
   new.region_id   := v_loc.region_id;
   new.province_id := v_loc.province_id;
-  new.tags := coalesce(array(select distinct lower(trim(t)) from unnest(new.tags) t where trim(t) <> ''), '{}');
+  new.tags := array(   -- lower case, no repeats, in the order they were typed
+    select s.tag from (select lower(trim(u.word)) as tag, min(u.place) as place
+                         from unnest(new.tags) with ordinality u(word, place) group by 1) s
+     where s.tag <> '' order by s.place);
   new.search_vector :=
        setweight(to_tsvector('simple', coalesce(new.name, '')), 'A')
     || setweight(to_tsvector('simple', array_to_string(new.tags, ' ')), 'B')

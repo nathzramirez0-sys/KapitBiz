@@ -102,10 +102,10 @@ const schemaState = async (d) => ({
   rls: (await d.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity order by 1`)).rows,
 });
 
-test('updates 006, 007 and 008, run one after another on an older database, give exactly 001', async () => {
+test('updates 006 to 009, run one after another on an older database, give exactly 001', async () => {
   const before = await schemaState(db);
   assert.equal(before.functions.filter((f) => f.fn.startsWith('search_businesses(')).length, 1);
-  // Back to before them: without the new table, columns and functions (the old bodies come with 006; 008 replaces the rest)
+  // Back to before them: without the new table, columns and functions (the old bodies come with 006; 008 and 009 replace the rest)
   const old = await createLocalDb();
   await old.exec(`drop function public.missing_info(public.businesses), public.admin_listing_counts(uuid[], integer), public.count_visit(uuid, text);
     drop function public.search_businesses(text, integer, integer, integer, integer, text, integer, integer, boolean, double precision, double precision, boolean, uuid[]);
@@ -118,9 +118,14 @@ test('updates 006, 007 and 008, run one after another on an older database, give
   await run(old, '007_reminders_two_step.sql');
   const good = { one_search_function: true, near_me_works: true, visits_can_be_counted: true, counts_are_private: true };
   for (let i = 0; i < 2; i++) assert.deepEqual(await run(old, '008_sell_and_find.sql'), good);
-  assert.deepEqual(await schemaState(old), before);
   assert.deepEqual(await run(db, '008_sell_and_find.sql'), good, 'also harmless on a new database');
-  assert.deepEqual(await schemaState(db), before);
+  for (const d of [old, db]) {
+    const services = async () => (await d.query('select slug, tags from public.businesses order by slug')).rows;
+    const same = await services();
+    for (let i = 0; i < 2; i++) assert.deepEqual(await run(d, '009_keep_services_order.sql'), { services_keep_their_order: true });
+    assert.deepEqual(await services(), same, '009 changes no listing');
+    assert.deepEqual(await schemaState(d), before);
+  }
   await old.close();
 });
 
@@ -208,6 +213,18 @@ test('resolve_place understands provinces, NCR and independent cities', async ()
   assert.equal(isabela.location.name, 'Isabela City');
   const bad = (await r('nowhere', 'x', null)).rows[0].x;
   assert.equal(bad.area_kind, null);
+});
+
+test('services stay in the order they were typed, in lower case and without repeats', async () => {
+  await db.exec('begin');
+  const typed = ['Whole lechon', 'catering', ' Delivery ', 'lechon belly', 'CATERING', '', 'party trays', 'bagnet', 'whole lechon', 'sisig'];
+  const good = ['whole lechon', 'catering', 'delivery', 'lechon belly', 'party trays', 'bagnet', 'sisig'];
+  const save = async (sql, values) => (await db.query(`${sql} where slug = 'sample-cebu-lechon-house' returning tags`, values)).rows[0].tags;
+  assert.deepEqual(await save('update public.businesses set tags = $1', [typed]), good);
+  assert.deepEqual(await save('update public.businesses set latitude = 10.33, longitude = 123.9', []), good, 'another change leaves them alone');
+  assert.deepEqual(await save('update public.businesses set tags = $1', [[...good].reverse()]), [...good].reverse());
+  assert.deepEqual(await save("update public.businesses set tags = '{}'", []), []);
+  await db.exec('rollback');
 });
 
 test('photo limit follows the package (no package = 1 photo)', async () => {
