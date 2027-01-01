@@ -961,7 +961,8 @@ on conflict (slug) do nothing;
 insert into public.packages (code, name, description, price_php, period_label, duration_months, photo_limit,
                              features, allows_featured, is_highlighted, sort_order) values
   ('basic', 'Basic', 'A complete business page with photos and opening hours.', 499, 'per year', 12, 6,
-   array['Business name, category and location', 'Phone and Messenger buttons', 'Opening hours with "Open now"', 'Facebook, WhatsApp and website links', 'Full description and services'], false, true, 20),
+   array['Business name, category and location', 'Phone and Messenger buttons', 'Opening hours with "Open now"', 'Price list', 'Location on the map',
+         'Facebook, WhatsApp and website links', 'Full description and services'], false, true, 20),
   ('featured', 'Featured', 'Top placement in your town, province or nationwide.', 1499, 'per year', 12, 12,
    array['Everything in Basic', 'Shown first in search results for your area', 'Featured badge', 'Homepage spot (nationwide featured)'], true, false, 30)
 on conflict (code) do nothing;

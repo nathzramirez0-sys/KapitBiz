@@ -478,6 +478,8 @@ export default {
     'Business name, category and location': 'Pangalan, kategorya at lokasyon ng negosyo',
     'Phone and Messenger buttons': 'Mga button para sa tawag at Messenger',
     'Opening hours with "Open now"': 'Oras ng operasyon na may "Bukas ngayon"',
+    'Price list': 'Listahan ng mga presyo',
+    'Location on the map': 'Lokasyon sa mapa',
     'Facebook, WhatsApp and website links': 'Mga link sa Facebook, WhatsApp at website',
     'Full description and services': 'Buong paglalarawan at mga serbisyo',
     'Everything in Basic': 'Lahat ng nasa Basic',
