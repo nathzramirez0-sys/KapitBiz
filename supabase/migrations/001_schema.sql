@@ -960,7 +960,7 @@ on conflict (slug) do nothing;
 -- PLACEHOLDER PRICES — change them in Admin > Packages before you launch.
 insert into public.packages (code, name, description, price_php, period_label, duration_months, photo_limit,
                              features, allows_featured, is_highlighted, sort_order) values
-  ('basic', 'Basic', 'A complete business page with photos and opening hours.', 499, 'per year', 12, 6,
+  ('basic', 'Basic', 'A complete business page with photos and opening hours.', 749, 'per year', 12, 6,
    array['Business name, category and location', 'Phone and Messenger buttons', 'Opening hours with "Open now"', 'Price list', 'Location on the map',
          'Facebook, WhatsApp and website links', 'Full description and services'], false, true, 20),
   ('featured', 'Featured', 'Top placement in your town, province or nationwide.', 1499, 'per year', 12, 12,
